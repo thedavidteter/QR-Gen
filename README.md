@@ -1,37 +1,28 @@
 # QR-Gen
 
-Lightweight, **zero-database** batch QR code sheet generator, hosted as part of the [Set & Signal](https://setandsignal.com/apps) toolkit.
+Zero-database, client-side batch QR code sheet generator (error correction level `H`, print-ready area grids).
 
-- **Live URL:** `https://qr.setandsignal.com`
-- **Marketing page:** `https://qr.setandsignal.com/about` (Free Founding Preview)
-- **Fleet endpoints:** `GET /health`, `GET /api/contract` (`contractVersion: "0.1"`), fail-closed `GET /_platform/summary`
-- **Docs:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [docs/MARKETING_BRIEF.md](docs/MARKETING_BRIEF.md)
+- **Live:** https://qr.setandsignal.com (`/about` for product overview)
+- **Status:** Free Founding Preview (`FREE_PREVIEW_MODE=true`) — No paid billing / Stripe / Square checkouts for Jan 1.
+- **Docs:** [ROADMAP.md](ROADMAP.md) · [Deploy](docs/DEPLOYMENT.md) · [Marketing Brief](docs/MARKETING_BRIEF.md)
 
-## What It Does
+## `.dev.vars` (`worker/.dev.vars`)
 
-Open the page, enter one or more **Areas** (name + code) and **Sales** (name + ID), choose how many lots per area to generate, and click **Generate QR Codes**. Every QR code renders client-side (`easy.qrcode.min.js`) with error correction level `H`, encodes a structured JSON payload (`saleID`, `locationCode`, `sequenceCode`, `itemID`), and formats into print-ready grids with page breaks per area.
-
-No database, no account, and no data leaves the browser.
-
-## Layout
-
-| Path | Purpose |
-| --- | --- |
-| `index.html`, `qr.css`, `generate-qr-codes.js`, `easy.qrcode.min.js` | Static client-side batch QR generator |
-| `about.html` | Zero-dependency, script-free marketing landing page (`/about`) |
-| `worker/wrangler.jsonc` | Cloudflare Workers Static Assets config (`qr.setandsignal.com/*`) |
-| `worker/src/index.ts` | Zero-DB Worker entry (`/health`, `/api/contract`, fail-closed `/_platform/summary`, `/about` & `/` rewrites) |
-| `worker/test/worker.test.mjs` | Node built-in test suite for the Worker |
-| `.assetsignore` | Keeps `worker/`, `docs/`, and `README.md` out of public static assets |
+| Var | Required | Purpose |
+| --- | --- | --- |
+| `PLATFORM_ADMIN_TOKEN` | Yes (or `ADMIN_TOKEN`) | Bearer token for `GET /_platform/summary` (fail-closed `401`) |
+| `ADMIN_TOKEN` | Fallback | Alternate Bearer token for `GET /_platform/summary` |
 
 ## Run Tests
 
 ```bash
 cd worker
-npm test
+npm test   # Node built-in test runner (zero-DB, no install required)
 ```
 
-## Current Gaps (Honest Scope)
+## Zero-DB Free-Trial Limits
 
-- Originally built for estate-sale lot tagging (`index.html` heading still mentions the original title and contains a duplicate `#qrCodes` div).
-- Custom URL/arbitrary-text QR modes, CSV import/export, and Set & Signal venue/table presets are not built yet.
+- **Storage:** None (`storage: "none"`) — no database, no accounts, no data leaves the browser.
+- **Batch generation:** Client-side only via `easy.qrcode.min.js` (bounded by browser memory/print size).
+- **Telemetry:** `GET /_platform/summary` omits all DB and financial counts rather than fabricating `0`s.
+- **Non-goal:** No paid billing / Stripe / Square checkouts for Jan 1.
