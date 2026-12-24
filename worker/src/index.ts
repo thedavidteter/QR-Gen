@@ -9,9 +9,26 @@ import {
   jsonResponse,
   nonEmpty,
 } from './security.ts';
-import { checkPlatformAdminAuth, checkPlatformAdminAuthAsync, handleAuthRoutes } from './auth.ts';
+import {
+  checkPlatformAdminAuth,
+  checkPlatformAdminAuthAsync,
+  handleAuthRoutes,
+  resolveApiActor,
+} from './auth.ts';
 import { handleRedirect } from './redirect.ts';
-import { handleLinksAndHubApi } from './links-api.ts';
+import {
+  FREE_PREVIEW_MAX_LINKS_PER_ORG,
+  handleLinksAndHubApi,
+} from './links-api.ts';
+import { normalizeOrgSlug } from './platform-core/org/org-link.ts';
+import type { D1DatabaseLike as CoreD1DatabaseLike } from './platform-core/env-types.ts';
+import {
+  hasCheckoutProvider,
+  processBillingWebhook,
+  readBillingMetrics30d,
+  startBillingCheckout,
+} from './billing.ts';
+import { SS_CHECKOUT_JS } from './ss-checkout-asset.ts';
 
 export type { Env };
 export { checkPlatformAdminAuth, checkPlatformAdminAuthAsync };
@@ -72,6 +89,13 @@ export default {
           hubOrigin: nonEmpty(env.HUB_ORIGIN) ?? DEFAULT_HUB_ORIGIN,
           version,
           freePreviewMode: env.FREE_PREVIEW_MODE === 'true',
+          billing: {
+            configured: hasCheckoutProvider(env),
+          },
+          limits: {
+            freePreviewMode: env.FREE_PREVIEW_MODE === 'true',
+            maxLinksPerOrg: FREE_PREVIEW_MAX_LINKS_PER_ORG,
+          },
           storage: hasDb ? 'd1+kv' : 'none',
           endpoints: {
             health: '/health',
@@ -84,6 +108,10 @@ export default {
             qrRedirect: '/q/:code',
             hubAuth: '/auth/hub',
             me: '/api/me',
+            checkout: '/v1/billing/checkout',
+            webhooksStripe: '/v1/webhooks/stripe',
+            webhooksSquare: '/v1/webhooks/square',
+            checkoutEmbed: '/embed/ss-checkout.js',
             links: '/api/links',
             batchLinks: '/api/links/batch',
             syncReflinks: '/api/links/sync-reflinks',
@@ -112,6 +140,89 @@ export default {
           'cache-control': 'public, max-age=60',
         },
       );
+    }
+
+    if (pathname === '/embed/ss-checkout.js') {
+      const embedCors: Record<string, string> = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, HEAD, OPTIONS',
+        'cache-control': 'public, max-age=300',
+      };
+      if (method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: embedCors });
+      }
+      if (method !== 'GET' && method !== 'HEAD') {
+        return jsonResponse({ error: 'method_not_allowed' }, 405, method, embedCors);
+      }
+      return new Response(method === 'HEAD' ? null : SS_CHECKOUT_JS, {
+        status: 200,
+        headers: {
+          'content-type': 'application/javascript; charset=utf-8',
+          'x-content-type-options': 'nosniff',
+          ...embedCors,
+        },
+      });
+    }
+
+    if (pathname === '/v1/webhooks/stripe' || pathname === '/v1/webhooks/square') {
+      if (method !== 'POST') {
+        return jsonResponse({ error: 'method_not_allowed' }, 405, method, { 'cache-control': 'no-store' });
+      }
+      const provider = pathname === '/v1/webhooks/stripe' ? 'stripe' : 'square';
+      const publicOrigin = nonEmpty(env.PUBLIC_ORIGIN) ?? DEFAULT_PUBLIC_ORIGIN;
+      const out = await processBillingWebhook(
+        request,
+        env.DB as unknown as CoreD1DatabaseLike | undefined,
+        env,
+        provider,
+        publicOrigin,
+      );
+      return jsonResponse(out.body, out.status, method, { 'cache-control': 'no-store' });
+    }
+
+    if (pathname === '/v1/billing/checkout') {
+      if (method !== 'POST') {
+        return jsonResponse({ error: 'method_not_allowed' }, 405, method, { 'cache-control': 'no-store' });
+      }
+      const actor = await resolveApiActor(request, env);
+      if (!actor) {
+        return jsonResponse({ error: 'unauthorized' }, 401, method, { 'cache-control': 'no-store' });
+      }
+      if (!actor.isOrgAdmin) {
+        return jsonResponse({ error: 'forbidden' }, 403, method, { 'cache-control': 'no-store' });
+      }
+      if (!env.DB) {
+        return jsonResponse({ error: 'database_unavailable' }, 503, method, { 'cache-control': 'no-store' });
+      }
+      let bodyData: Record<string, unknown> = {};
+      const rawText = await request.text();
+      if (rawText.trim()) {
+        try {
+          const parsed = JSON.parse(rawText);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return jsonResponse({ error: 'Invalid JSON body.' }, 400, method, { 'cache-control': 'no-store' });
+          }
+          bodyData = parsed as Record<string, unknown>;
+        } catch {
+          return jsonResponse({ error: 'Invalid JSON body.' }, 400, method, { 'cache-control': 'no-store' });
+        }
+      }
+      const requestedOrg = actor.isOperator
+        ? normalizeOrgSlug(bodyData.orgSlug ?? bodyData.orgId)
+        : null;
+      const orgId = requestedOrg || normalizeOrgSlug(actor.orgSlug) || 'default';
+      const publicOrigin = nonEmpty(env.PUBLIC_ORIGIN) ?? DEFAULT_PUBLIC_ORIGIN;
+      const out = await startBillingCheckout(
+        env.DB as unknown as CoreD1DatabaseLike,
+        env,
+        {
+          orgId,
+          accountId: actor.id,
+          body: bodyData,
+          publicOrigin,
+        },
+      );
+      return jsonResponse(out.body, out.status, method, { 'cache-control': 'no-store' });
     }
 
     if (pathname === '/_platform/summary') {
@@ -154,23 +265,47 @@ export default {
           .first<{ human_30d: number; qr_30d: number; link_30d: number }>(),
       ]);
 
+      let paidOrgs = 0;
+      try {
+        const paidRow = await env.DB.prepare(
+          "SELECT COUNT(*) AS cnt FROM orgs WHERE status = 'active' AND LOWER(plan) != 'free'",
+        ).first<{ cnt: number }>();
+        paidOrgs = Number(paidRow?.cnt ?? 0);
+      } catch {
+        paidOrgs = 0;
+      }
+
+      const countsPayload: Record<string, number> = {
+        orgs: accRow?.cnt ?? 0,
+        activeOrgs: accRow?.cnt ?? 0,
+        links: linkRow?.total ?? 0,
+        activeLinks: linkRow?.active ?? 0,
+      };
+      if (paidOrgs > 0) {
+        countsPayload.paidOrgs = paidOrgs;
+        if (countsPayload.orgs < paidOrgs) countsPayload.orgs = paidOrgs;
+      }
+
+      const metricsPayload: Record<string, number> = {
+        humanScansTotal: linkRow?.human_scans ?? 0,
+        humanScans30d: scanRow?.human_30d ?? 0,
+        qrScans30d: scanRow?.qr_30d ?? 0,
+        linkClicks30d: scanRow?.link_30d ?? 0,
+      };
+      const billingMetrics = await readBillingMetrics30d(
+        env.DB as unknown as CoreD1DatabaseLike,
+      );
+      if (billingMetrics) {
+        Object.assign(metricsPayload, billingMetrics);
+      }
+
       return jsonResponse(
         {
           app: 'qr-gen',
           version,
           environment: nonEmpty(env.ENVIRONMENT) ?? 'production',
-          counts: {
-            orgs: accRow?.cnt ?? 0,
-            activeOrgs: accRow?.cnt ?? 0,
-            links: linkRow?.total ?? 0,
-            activeLinks: linkRow?.active ?? 0,
-          },
-          metrics: {
-            humanScansTotal: linkRow?.human_scans ?? 0,
-            humanScans30d: scanRow?.human_30d ?? 0,
-            qrScans30d: scanRow?.qr_30d ?? 0,
-            linkClicks30d: scanRow?.link_30d ?? 0,
-          },
+          counts: countsPayload,
+          metrics: metricsPayload,
         },
         200,
         method,
@@ -192,6 +327,16 @@ export default {
       if (!env.DB) {
         return jsonResponse({ app: 'qr-gen', orgs: [] }, 200, method, { 'cache-control': 'no-store' });
       }
+      const orgPlanMap = new Map<string, string>();
+      try {
+        const orgRows = await env.DB.prepare('SELECT id, plan FROM orgs').all<{ id: string; plan: string }>();
+        for (const row of orgRows.results ?? []) {
+          orgPlanMap.set(String(row.id), String(row.plan || 'free'));
+        }
+      } catch {
+        // orgs table may not exist yet in unmigrated DBs
+      }
+
       const rows = await env.DB
         .prepare(
           `SELECT a.id, a.email, a.name, a.role, a.org_slug, a.last_login_at, a.created_at,
@@ -207,11 +352,15 @@ export default {
            LIMIT 200`,
         )
         .all<Record<string, unknown>>();
-      const orgs = (rows.results ?? []).map((r) => ({
-        ...r,
-        slug: r.org_slug,
-        hubRoomSlug: r.org_slug && r.org_slug !== 'default' ? r.org_slug : null,
-      }));
+      const orgs = (rows.results ?? []).map((r) => {
+        const slug = String(r.org_slug || 'default');
+        return {
+          ...r,
+          slug: r.org_slug,
+          plan: orgPlanMap.get(slug) || 'free',
+          hubRoomSlug: r.org_slug && r.org_slug !== 'default' ? r.org_slug : null,
+        };
+      });
       return jsonResponse({ app: 'qr-gen', orgs }, 200, method, {
         'cache-control': 'no-store',
       });
@@ -247,7 +396,7 @@ export default {
     const apiRes = await handleLinksAndHubApi(request, env, pathname);
     if (apiRes) return apiRes;
 
-    if (pathname.startsWith('/api/') || pathname.startsWith('/_platform/')) {
+    if (pathname.startsWith('/api/') || pathname.startsWith('/_platform/') || pathname.startsWith('/v1/')) {
       return jsonResponse({ error: 'not_found' }, 404, method);
     }
 

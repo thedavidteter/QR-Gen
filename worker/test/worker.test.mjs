@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -7,11 +8,17 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import worker, { checkPlatformAdminAuth } from '../src/index.ts';
 import { signSession } from '../src/auth.ts';
+import { FREE_PREVIEW_MAX_LINKS_PER_ORG } from '../src/links-api.ts';
 import { buildRedirectUrl, validateDestinationUrl, validateSlug } from '../src/security.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
 const MIGRATION_0001 = readFileSync(resolve(HERE, '../migrations/0001_initial.sql'), 'utf8');
+const MIGRATION_0002 = readFileSync(resolve(HERE, '../migrations/0002_billing_events.sql'), 'utf8');
+const VENDORED_CHECKOUT_JS = readFileSync(
+  resolve(HERE, '../src/platform-core/checkout/embed/ss-checkout.js'),
+  'utf8',
+);
 
 function normalizeParam(v) {
   if (v === undefined || v === null) return null;
@@ -160,7 +167,7 @@ function makeEnv(overrides = {}, opts = {}) {
     '/about.html': readFileSync(resolve(ROOT, 'about.html'), 'utf8'),
     '/pricing.html': readFileSync(resolve(ROOT, 'pricing.html'), 'utf8'),
   };
-  const db = opts.withDb ? makeMockD1(MIGRATION_0001) : undefined;
+  const db = opts.withDb ? makeMockD1(`${MIGRATION_0001}\n${MIGRATION_0002}`) : undefined;
   const hubDb = opts.withHubDb ? makeHubDb() : undefined;
   const kv = opts.withKv ? makeMockKv() : undefined;
   const assets = {
@@ -1207,4 +1214,265 @@ test('Hub viewer co-member can read org links (200) but receives 403 on write/de
     )).status,
     403,
   );
+});
+
+test('QR-Gen dormant checkout (503), [app:qr-gen] origin tags, fail-closed webhooks (401), idempotent upgrade, and 100-link 402 cap bypass', async () => {
+  const { db, env: envDormant } = makeEnv(
+    { PLATFORM_ADMIN_TOKEN: 'qr-plat-tok-888' },
+    { withDb: true, withKv: true },
+  );
+
+  // 1. /embed/ss-checkout.js serves exact vendored platform-core JS
+  const embedRes = await worker.fetch(new Request('https://qr.setandsignal.com/embed/ss-checkout.js'), envDormant);
+  assert.equal(embedRes.status, 200);
+  assert.match(embedRes.headers.get('content-type') || '', /javascript/);
+  assert.equal(embedRes.headers.get('access-control-allow-origin'), '*');
+  assert.equal(await embedRes.text(), VENDORED_CHECKOUT_JS);
+
+  // 2. Unauth -> 401; non-admin viewer -> 403
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/v1/billing/checkout', { method: 'POST', body: '{}' }),
+        envDormant,
+      )
+    ).status,
+    401,
+  );
+  const viewerJwt = await signSession(envDormant.JWT_SECRET, {
+    sub: 'acc_viewer',
+    email: 'viewer@club.org',
+    name: 'Viewer',
+    role: 'viewer',
+    hubRole: 'viewer',
+    orgSlug: 'org-qr-paid',
+  });
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/v1/billing/checkout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${viewerJwt}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ plan: 'pro' }),
+        }),
+        envDormant,
+      )
+    ).status,
+    403,
+  );
+
+  // 3. Admin session gets 503 billing_not_configured when secrets unset
+  const adminJwt = await signSession(envDormant.JWT_SECRET, {
+    sub: 'acc_admin',
+    email: 'owner@club.org',
+    name: 'Owner',
+    role: 'owner',
+    hubRole: 'owner',
+    orgSlug: 'org-qr-paid',
+  });
+  const dormantCo = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/billing/checkout', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminJwt}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'pro' }),
+    }),
+    envDormant,
+  );
+  assert.equal(dormantCo.status, 503);
+  assert.deepEqual(await dormantCo.json(), { error: 'billing_not_configured' });
+
+  // 4. Configured Stripe & Square checkouts stamp [app:qr-gen] and upsert orgs row
+  const envActive = {
+    ...envDormant,
+    STRIPE_SECRET_KEY: 'sk_test_qr_mock',
+    STRIPE_WEBHOOK_SECRET: 'whsec_qr_test',
+    SQUARE_ACCESS_TOKEN: 'sq_test_qr_tok',
+    SQUARE_LOCATION_ID: 'L0H1ZV96VH5N6',
+    SQUARE_WEBHOOK_SIGNATURE_KEY: 'sq_wh_qr_key',
+  };
+
+  const origFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const urlStr = String(url);
+    calls.push({ url: urlStr, body: String(init?.body || '') });
+    if (urlStr.includes('api.stripe.com')) {
+      return new Response(JSON.stringify({ id: 'cs_qr_1', url: 'https://checkout.stripe.com/c/pay/cs_qr_1' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response(
+      JSON.stringify({ payment_link: { id: 'pl_qr_1', url: 'https://square.link/u/qr_1', order_id: 'sqo_q1' } }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  };
+
+  try {
+    const stripeRes = await worker.fetch(
+      new Request('https://qr.setandsignal.com/v1/billing/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminJwt}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: 'stripe', plan: 'pro' }),
+      }),
+      envActive,
+    );
+    assert.equal(stripeRes.status, 200);
+    const stripeBody = await stripeRes.json();
+    assert.equal(stripeBody.originTag, '[app:qr-gen]');
+    assert.match(calls[0].body, /metadata%5Bsource%5D=qr-gen/);
+    assert.match(calls[0].body, /metadata%5Borigin_tag%5D=%5Bapp%3Aqr-gen%5D/);
+    assert.match(calls[0].body, /metadata%5Baccount_id%5D=acc_admin/);
+
+    const sqRes = await worker.fetch(
+      new Request('https://qr.setandsignal.com/v1/billing/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminJwt}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: 'square', plan: 'pro' }),
+      }),
+      envActive,
+    );
+    assert.equal(sqRes.status, 200);
+    const sqBody = await sqRes.json();
+    assert.equal(sqBody.originTag, '[app:qr-gen]');
+    const sqPayload = JSON.parse(calls[1].body);
+    assert.match(sqPayload.payment_note, /\[app:qr-gen\] · ref /);
+    assert.equal(sqPayload.order.metadata.origin_tag, '[app:qr-gen]');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  assert.equal(db.raw.prepare('SELECT plan FROM orgs WHERE id = ?').get('org-qr-paid').plan, 'free');
+
+  // 5. Webhooks fail closed (401)
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/v1/webhooks/stripe', {
+          method: 'POST',
+          headers: { 'stripe-signature': 't=1,v1=bad' },
+          body: JSON.stringify({ id: 'evt_bad', type: 'checkout.session.completed' }),
+        }),
+        envDormant,
+      )
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/v1/webhooks/square', {
+          method: 'POST',
+          headers: { 'x-square-hmacsha256-signature': 'bad==' },
+          body: JSON.stringify({ event_id: 'sq_bad', type: 'payment.updated' }),
+        }),
+        envActive,
+      )
+    ).status,
+    401,
+  );
+  assert.equal(db.raw.prepare('SELECT COUNT(*) AS cnt FROM billing_events').get().cnt, 0);
+
+  // 6. Seed 100 links for org-qr-paid -> 101st POST /api/links hits 402
+  for (let i = 0; i < FREE_PREVIEW_MAX_LINKS_PER_ORG; i++) {
+    db.raw
+      .prepare(
+        "INSERT INTO qr_links (id, code, owner_id, org_slug, title, destination_url) VALUES (?, ?, 'acc_admin', 'org-qr-paid', ?, 'https://setandsignal.com/')",
+      )
+      .run(`lnk_seed_${i}`, `cd${i}`, `Link ${i}`);
+  }
+  const blockedRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminJwt}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Link 101', destinationUrl: 'https://setandsignal.com/events' }),
+    }),
+    envActive,
+  );
+  assert.equal(blockedRes.status, 402);
+  const blockedBody = await blockedRes.json();
+  assert.equal(blockedBody.error, 'Free Founding Preview limit reached');
+  assert.equal(blockedBody.code, 'preview_limit_reached');
+
+  // 7. Signed Stripe subscription webhook upgrades orgs.plan -> lifts 402 cap & dedupes replay
+  const enc = new TextEncoder();
+  const ts = Math.floor(Date.now() / 1000);
+  const upgradePayload = JSON.stringify({
+    id: 'evt_qr_sub_1',
+    type: 'checkout.session.completed',
+    created: ts,
+    data: {
+      object: {
+        mode: 'payment',
+        amount_total: 2900,
+        metadata: {
+          source: 'qr-gen',
+          app: 'qr-gen',
+          origin_tag: '[app:qr-gen]',
+          org_id: 'org-qr-paid',
+          plan: 'pro',
+          plan_to: 'pro',
+          billing_kind: 'subscription',
+        },
+      },
+    },
+  });
+  const key = await webcrypto.subtle.importKey(
+    'raw',
+    enc.encode(envActive.STRIPE_WEBHOOK_SECRET),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const mac = new Uint8Array(await webcrypto.subtle.sign('HMAC', key, enc.encode(`${ts}.${upgradePayload}`)));
+  const sigHex = Array.from(mac).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const stripeSig = `t=${ts},v1=${sigHex}`;
+
+  const wh1 = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/webhooks/stripe', {
+      method: 'POST',
+      headers: { 'stripe-signature': stripeSig },
+      body: upgradePayload,
+    }),
+    envActive,
+  );
+  assert.equal(wh1.status, 200);
+  const wh1Body = await wh1.json();
+  assert.equal(wh1Body.applied, true);
+  assert.equal(wh1Body.planTo, 'pro');
+  assert.equal(wh1Body.mrrDeltaCents, 2900);
+
+  const wh2 = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/webhooks/stripe', {
+      method: 'POST',
+      headers: { 'stripe-signature': stripeSig },
+      body: upgradePayload,
+    }),
+    envActive,
+  );
+  assert.equal(wh2.status, 200);
+  assert.equal((await wh2.json()).deduped, true);
+  assert.equal(db.raw.prepare('SELECT COUNT(*) AS cnt FROM billing_events').get().cnt, 1);
+
+  // 8. Paid org now bypasses 100-link 402 cap!
+  const unlockedRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminJwt}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Link 101 Unlocked', destinationUrl: 'https://setandsignal.com/events' }),
+    }),
+    envActive,
+  );
+  assert.equal(unlockedRes.status, 201);
+
+  const sumRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/_platform/summary', {
+      headers: { Authorization: `Bearer ${envActive.PLATFORM_ADMIN_TOKEN}` },
+    }),
+    envActive,
+  );
+  assert.equal(sumRes.status, 200);
+  const sumBody = await sumRes.json();
+  assert.equal(sumBody.counts.paidOrgs, 1);
+  assert.equal(sumBody.metrics.mrrCents, 2900);
 });

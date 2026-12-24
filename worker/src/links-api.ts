@@ -26,7 +26,16 @@ import {
 import { resolveApiActor } from './auth.ts';
 import { fetchHubEvents, fetchHubReflinks } from './hub-sync.ts';
 import { normalizeOrgSlug } from './platform-core/org/org-link.ts';
+import type { D1DatabaseLike as CoreD1DatabaseLike } from './platform-core/env-types.ts';
+import { isPaidOrg } from './billing.ts';
 import { deleteLinkCache, warmLinkCache } from './redirect.ts';
+
+export const FREE_PREVIEW_MAX_LINKS_PER_ORG = 100;
+export const FREE_PREVIEW_LIMIT_MESSAGE = 'Free Founding Preview limit reached';
+
+function isFreePreviewMode(env: Env): boolean {
+  return String(env.FREE_PREVIEW_MODE ?? '').trim().toLowerCase() === 'true';
+}
 
 const VALID_ENTITY_TYPES = new Set<QrEntityType>([
   'event',
@@ -647,6 +656,31 @@ export async function handleLinksAndHubApi(
       );
     }
 
+    const batchOrgSlug = normalizeOrgSlug(actor.orgSlug) || 'default';
+    if (isFreePreviewMode(env) && !(await isPaidOrg(db as unknown as CoreD1DatabaseLike, batchOrgSlug))) {
+      const countRow = await db
+        .prepare('SELECT COUNT(*) AS cnt FROM qr_links WHERE org_slug = ?')
+        .bind(batchOrgSlug)
+        .first<{ cnt: number }>();
+      const current = Number(countRow?.cnt ?? 0);
+      const requested = areas.length * count;
+      if (current + requested > FREE_PREVIEW_MAX_LINKS_PER_ORG) {
+        return jsonResponse(
+          {
+            error: FREE_PREVIEW_LIMIT_MESSAGE,
+            code: 'preview_limit_reached',
+            resource: 'links',
+            limit: FREE_PREVIEW_MAX_LINKS_PER_ORG,
+            current,
+            requested,
+          },
+          402,
+          method,
+          NO_STORE,
+        );
+      }
+    }
+
     const eventId = cleanOptionalText(body.eventId, 128);
     const eventName = cleanOptionalText(body.eventName, 140);
     const prefix = slugifyPart(String(body.prefix ?? eventName ?? 'batch'), 'qr', 12);
@@ -895,6 +929,28 @@ export async function handleLinksAndHubApi(
           return jsonResponse({ error: 'forbidden' }, 403, method, NO_STORE);
         }
         linkOrgSlug = normalizedReqOrg;
+      }
+
+      if (isFreePreviewMode(env) && !(await isPaidOrg(db as unknown as CoreD1DatabaseLike, linkOrgSlug))) {
+        const countRow = await db
+          .prepare('SELECT COUNT(*) AS cnt FROM qr_links WHERE org_slug = ?')
+          .bind(linkOrgSlug)
+          .first<{ cnt: number }>();
+        const current = Number(countRow?.cnt ?? 0);
+        if (current >= FREE_PREVIEW_MAX_LINKS_PER_ORG) {
+          return jsonResponse(
+            {
+              error: FREE_PREVIEW_LIMIT_MESSAGE,
+              code: 'preview_limit_reached',
+              resource: 'links',
+              limit: FREE_PREVIEW_MAX_LINKS_PER_ORG,
+              current,
+            },
+            402,
+            method,
+            NO_STORE,
+          );
+        }
       }
 
       const row: QrLink = {

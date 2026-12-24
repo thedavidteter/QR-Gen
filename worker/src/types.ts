@@ -23,6 +23,14 @@ export interface Env {
   DEV_AUTH_BYPASS?: string;
   FREE_PREVIEW_MODE?: string;
   APP_VERSION?: string;
+
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  SQUARE_ACCESS_TOKEN?: string;
+  SQUARE_LOCATION_ID?: string;
+  SQUARE_WEBHOOK_SIGNATURE_KEY?: string;
+  SQUARE_WEBHOOK_URL?: string;
+  SQUARE_ENV?: string;
 }
 
 export type QrSourceKind = 'custom' | 'ss_event' | 'ss_reflink' | 'batch_station';
