@@ -1,82 +1,26 @@
-export interface AssetFetcher {
-  fetch(input: Request | URL | string, init?: RequestInit): Promise<Response>;
-}
+/**
+ * Set & Signal QR & Shortlink Studio Worker entrypoint (`qr.setandsignal.com`).
+ */
+import type { Env } from './types.ts';
+import {
+  DEFAULT_APP_VERSION,
+  DEFAULT_HUB_ORIGIN,
+  DEFAULT_PUBLIC_ORIGIN,
+  jsonResponse,
+  nonEmpty,
+} from './security.ts';
+import { checkPlatformAdminAuth, handleAuthRoutes } from './auth.ts';
+import { handleRedirect } from './redirect.ts';
+import { handleLinksAndHubApi } from './links-api.ts';
 
-export interface Env {
-  ASSETS: AssetFetcher;
-  PLATFORM_ADMIN_TOKEN?: string;
-  ADMIN_TOKEN?: string;
-  PUBLIC_ORIGIN?: string;
-  HUB_ORIGIN?: string;
-  ENVIRONMENT?: string;
-  DEV_MODE?: string;
-  DEV_AUTH_BYPASS?: string;
-  FREE_PREVIEW_MODE?: string;
-  APP_VERSION?: string;
-}
+export type { Env };
+export { checkPlatformAdminAuth };
 
-const DEFAULT_PUBLIC_ORIGIN = 'https://qr.setandsignal.com';
-const DEFAULT_HUB_ORIGIN = 'https://setandsignal.com';
-const DEFAULT_APP_VERSION = '0.1.0';
-
-const CONTRACT_CORS_HEADERS = {
+const CONTRACT_CORS_HEADERS: Record<string, string> = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, HEAD, OPTIONS',
-  'access-control-allow-headers': 'content-type',
-} as const;
-
-function nonEmpty(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed && trimmed.length > 0 ? trimmed : undefined;
-}
-
-/** Extract a bearer token strictly from the Authorization header (no query fallback). */
-export function extractBearerToken(request: Request): string | undefined {
-  const authHeader = request.headers.get('Authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return undefined;
-  const token = authHeader.slice('Bearer '.length).trim();
-  return token.length > 0 ? token : undefined;
-}
-
-/**
- * Constant-time-style byte comparison without early return on length mismatch.
- * Dependency-free so it runs identically in Cloudflare Workers and plain Node.
- */
-export function timingSafeEqualStr(a: string, b: string): boolean {
-  const encoder = new TextEncoder();
-  const bufA = encoder.encode(a);
-  const bufB = encoder.encode(b);
-  const maxLen = Math.max(bufA.length, bufB.length);
-  let diff = bufA.length ^ bufB.length;
-  for (let i = 0; i < maxLen; i++) {
-    diff |= (bufA[i] ?? 0) ^ (bufB[i] ?? 0);
-  }
-  return diff === 0;
-}
-
-/**
- * Fail-closed Bearer gate for `GET /_platform/summary`.
- * Checks `PLATFORM_ADMIN_TOKEN || ADMIN_TOKEN` via Authorization header only.
- */
-export function checkPlatformAdminAuth(
-  request: Request,
-  env: Pick<Env, 'PLATFORM_ADMIN_TOKEN' | 'ADMIN_TOKEN'>,
-): boolean {
-  const expected = nonEmpty(env.PLATFORM_ADMIN_TOKEN) ?? nonEmpty(env.ADMIN_TOKEN);
-  if (!expected) return false;
-  const presented = extractBearerToken(request);
-  if (!presented) return false;
-  return timingSafeEqualStr(presented, expected);
-}
-
-function jsonResponse(body: unknown, status: number, method: string, extraHeaders?: Record<string, string>): Response {
-  const headers: Record<string, string> = {
-    'content-type': 'application/json; charset=utf-8',
-    'x-content-type-options': 'nosniff',
-    ...extraHeaders,
-  };
-  return new Response(method === 'HEAD' ? null : JSON.stringify(body), { status, headers });
-}
+  'access-control-allow-headers': 'Content-Type, Authorization',
+};
 
 function rewriteAsset(request: Request, targetPath: string): Request {
   const url = new URL(request.url);
@@ -88,10 +32,12 @@ function rewriteAsset(request: Request, targetPath: string): Request {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
     const method = request.method.toUpperCase();
+    const version = nonEmpty(env.APP_VERSION) ?? DEFAULT_APP_VERSION;
+    const hasDb = Boolean(env.DB);
 
     if (pathname === '/health') {
       if (method !== 'GET' && method !== 'HEAD') {
@@ -102,8 +48,8 @@ export default {
           ok: true,
           app: 'qr-gen',
           status: 'ok',
-          mode: 'static-zero-db',
-          version: nonEmpty(env.APP_VERSION) ?? DEFAULT_APP_VERSION,
+          mode: hasDb ? 'd1-kv-studio' : 'static-zero-db',
+          version,
         },
         200,
         method,
@@ -121,23 +67,38 @@ export default {
         {
           contractVersion: '0.1',
           app: 'qr-gen',
-          name: 'QR-Gen',
+          name: 'Set & Signal QR & Shortlinks',
           origin: nonEmpty(env.PUBLIC_ORIGIN) ?? DEFAULT_PUBLIC_ORIGIN,
           hubOrigin: nonEmpty(env.HUB_ORIGIN) ?? DEFAULT_HUB_ORIGIN,
-          version: nonEmpty(env.APP_VERSION) ?? DEFAULT_APP_VERSION,
+          version,
           freePreviewMode: env.FREE_PREVIEW_MODE === 'true',
-          storage: 'none',
+          storage: hasDb ? 'd1+kv' : 'none',
           endpoints: {
             health: '/health',
             contract: '/api/contract',
             platformSummary: '/_platform/summary',
+            platformOrgs: '/_platform/orgs',
             about: '/about',
+            shortlink: '/r/:code',
+            qrRedirect: '/q/:code',
+            hubAuth: '/auth/hub',
+            me: '/api/me',
+            links: '/api/links',
+            batchLinks: '/api/links/batch',
+            syncReflinks: '/api/links/sync-reflinks',
+            hubEvents: '/api/hub/events',
+            hubReflinks: '/api/hub/reflinks',
+            analyticsOverview: '/api/analytics/overview',
           },
           capabilities: [
-            'batch-qr-generation',
-            'client-side-rendering',
-            'print-ready-area-grids',
-            'zero-database',
+            'dynamic-shortlinks',
+            'tracked-qr-codes',
+            'setandsignal-event-sync',
+            'setandsignal-reflink-sync',
+            'scan-analytics',
+            'bot-preview-filtering',
+            'batch-print-sheets',
+            'hub-sso',
           ],
         },
         200,
@@ -160,21 +121,119 @@ export default {
           'cache-control': 'no-store',
         });
       }
-      // Zero-DB client-side generator: intentionally omit uninstrumented counts
-      // and metrics rather than reporting fake 0s.
+
+      if (!env.DB) {
+        return jsonResponse(
+          {
+            app: 'qr-gen',
+            version,
+            environment: nonEmpty(env.ENVIRONMENT) ?? 'production',
+            counts: {},
+            metrics: {},
+          },
+          200,
+          method,
+          { 'cache-control': 'no-store' },
+        );
+      }
+
+      const sinceDay = new Date(Date.now() - 29 * 86400 * 1000).toISOString().slice(0, 10);
+      const [accRow, linkRow, scanRow] = await Promise.all([
+        env.DB.prepare('SELECT COUNT(*) AS cnt FROM qr_accounts').first<{ cnt: number }>(),
+        env.DB.prepare(
+          'SELECT COUNT(*) AS total, SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END) AS active, COALESCE(SUM(human_scans), 0) AS human_scans FROM qr_links',
+        ).first<{ total: number; active: number; human_scans: number }>(),
+        env.DB.prepare(
+          'SELECT COALESCE(SUM(human_hits), 0) AS human_30d, COALESCE(SUM(qr_hits), 0) AS qr_30d, COALESCE(SUM(link_hits), 0) AS link_30d FROM qr_daily_stats WHERE day_key >= ?',
+        )
+          .bind(sinceDay)
+          .first<{ human_30d: number; qr_30d: number; link_30d: number }>(),
+      ]);
+
       return jsonResponse(
         {
           app: 'qr-gen',
-          version: nonEmpty(env.APP_VERSION) ?? DEFAULT_APP_VERSION,
+          version,
           environment: nonEmpty(env.ENVIRONMENT) ?? 'production',
-          counts: {},
-          metrics: {},
+          counts: {
+            orgs: accRow?.cnt ?? 0,
+            activeOrgs: accRow?.cnt ?? 0,
+            links: linkRow?.total ?? 0,
+            activeLinks: linkRow?.active ?? 0,
+          },
+          metrics: {
+            humanScansTotal: linkRow?.human_scans ?? 0,
+            humanScans30d: scanRow?.human_30d ?? 0,
+            qrScans30d: scanRow?.qr_30d ?? 0,
+            linkClicks30d: scanRow?.link_30d ?? 0,
+          },
         },
         200,
         method,
         { 'cache-control': 'no-store' },
       );
     }
+
+    if (pathname === '/_platform/orgs') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return jsonResponse({ error: 'method_not_allowed' }, 405, method, {
+          'cache-control': 'no-store',
+        });
+      }
+      if (!checkPlatformAdminAuth(request, env)) {
+        return jsonResponse({ error: 'unauthorized' }, 401, method, {
+          'cache-control': 'no-store',
+        });
+      }
+      if (!env.DB) {
+        return jsonResponse({ app: 'qr-gen', orgs: [] }, 200, method, { 'cache-control': 'no-store' });
+      }
+      const rows = await env.DB
+        .prepare(
+          `SELECT a.id, a.email, a.name, a.role, a.org_slug, a.last_login_at, a.created_at,
+                  COUNT(l.id) AS links_count,
+                  COALESCE(SUM(l.human_scans), 0) AS human_scans
+           FROM qr_accounts a
+           LEFT JOIN qr_links l ON l.owner_id = a.id
+           GROUP BY a.id
+           ORDER BY a.created_at DESC
+           LIMIT 200`,
+        )
+        .all<Record<string, unknown>>();
+      return jsonResponse({ app: 'qr-gen', orgs: rows.results ?? [] }, 200, method, {
+        'cache-control': 'no-store',
+      });
+    }
+
+    // Shortlink & QR redirect routes (`/r/:code`, `/q/:code`)
+    const redirectMatch = pathname.match(/^\/(r|q)\/([^/]+)$/);
+    if (redirectMatch) {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return jsonResponse({ error: 'method_not_allowed' }, 405, method);
+      }
+      return handleRedirect(
+        request,
+        env,
+        ctx,
+        redirectMatch[2],
+        redirectMatch[1] === 'q' ? 'qr' : 'link',
+      );
+    }
+
+    // Auth & Hub SSO routes
+    if (
+      pathname === '/auth/hub' ||
+      pathname === '/signin/callback' ||
+      pathname === '/logout' ||
+      pathname === '/api/me'
+    ) {
+      const authRes = await handleAuthRoutes(request, env, pathname);
+      if (authRes) return authRes;
+    }
+
+    // Authenticated Links, Hub Sync & Analytics API
+    const apiRes = await handleLinksAndHubApi(request, env, pathname);
+    if (apiRes) return apiRes;
 
     if (pathname.startsWith('/api/') || pathname.startsWith('/_platform/')) {
       return jsonResponse({ error: 'not_found' }, 404, method);

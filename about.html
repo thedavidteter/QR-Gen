@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>QR Label Maker — Batch Printable QR Sheets | Set &amp; Signal</title>
-  <meta name="description" content="Create print-ready sheets of numbered QR labels for estate-sale lots, event tables, check-in doors, and equipment bins — straight from your browser." />
+  <title>Set &amp; Signal QR &amp; Shortlinks — Tracked QR Codes, Shortlinks &amp; Print Sheets</title>
+  <meta name="description" content="Create dynamic shortlinks, editable QR codes, Set &amp; Signal event and promo reflink sheets, and real-time scan analytics — all under qr.setandsignal.com." />
   <style>
     :root {
       --paper: #f5f2eb;
@@ -32,187 +32,40 @@
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     .wrap { max-width: 1000px; margin: 0 auto; padding: 0 22px; }
-
-    header {
-      background: var(--sheet);
-      border-bottom: 1px solid var(--rule);
-    }
-    .nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 15px 22px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 11px;
-      font-weight: 700;
-      font-size: 16px;
-      color: var(--ink);
-    }
+    header { background: var(--sheet); border-bottom: 1px solid var(--rule); }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 22px; flex-wrap: wrap; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 700; font-size: 16px; color: var(--ink); }
     .brand:hover { text-decoration: none; }
-    .brand-mark {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      border: 2px solid var(--ink);
-      padding: 4px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 2.5px;
-    }
+    .brand-mark { width: 28px; height: 28px; border-radius: 6px; border: 2px solid var(--ink); padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 2.5px; }
     .brand-mark span { background: var(--ink); border-radius: 1px; }
     .brand-mark span:last-child { background: var(--accent); }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 18px;
-      font-size: 14px;
-      flex-wrap: wrap;
-    }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; flex-wrap: wrap; }
     .nav-links a { color: var(--muted); font-weight: 500; }
     .nav-links a:hover { color: var(--ink); }
-
-    .btn {
-      display: inline-block;
-      padding: 11px 20px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 14px;
-      border: 1px solid var(--rule-strong);
-      background: var(--sheet);
-      color: var(--ink);
-    }
+    .btn { display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 700; font-size: 14px; border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink); }
     .btn:hover { text-decoration: none; border-color: var(--ink); }
-    .btn-primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-    .btn-primary:hover {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-    }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
     .btn-sm { padding: 8px 14px; font-size: 13px; }
-
-    .hero {
-      padding: 58px 0 44px;
-      border-bottom: 1px solid var(--rule);
-    }
-    .badge {
-      display: inline-block;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      border: 1px solid #c5d6ea;
-      color: var(--accent);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      margin-bottom: 16px;
-    }
-    h1 {
-      font-family: var(--serif);
-      font-size: clamp(32px, 5vw, 50px);
-      line-height: 1.1;
-      letter-spacing: -0.02em;
-      margin: 0 0 16px;
-      max-width: 18ch;
-    }
-    .lead {
-      font-size: 18px;
-      color: var(--muted);
-      max-width: 62ch;
-      margin: 0 0 26px;
-    }
-    .cta-row {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    section {
-      padding: 46px 0;
-      border-bottom: 1px solid var(--rule);
-    }
-    h2 {
-      font-family: var(--serif);
-      font-size: 28px;
-      line-height: 1.2;
-      margin: 0 0 10px;
-    }
-    .sub {
-      color: var(--muted);
-      margin: 0 0 24px;
-      max-width: 62ch;
-      font-size: 16px;
-    }
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 16px;
-    }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 16px;
-    }
-    .card {
-      background: var(--sheet);
-      border: 1px solid var(--rule);
-      border-radius: 10px;
-      padding: 22px;
-    }
-    .card-kicker {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 6px;
-    }
-    .card h3 {
-      margin: 0 0 8px;
-      font-size: 17px;
-      color: var(--ink);
-    }
-    .card p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .sheet-callout {
-      background: var(--sheet);
-      border: 1px solid var(--rule);
-      border-left: 4px solid var(--accent);
-      border-radius: 10px;
-      padding: 28px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 20px;
-      flex-wrap: wrap;
-    }
+    .hero { padding: 58px 0 44px; border-bottom: 1px solid var(--rule); }
+    .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; background: var(--accent-soft); border: 1px solid #c5d6ea; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 16px; }
+    h1 { font-family: var(--serif); font-size: clamp(32px, 5vw, 50px); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 16px; max-width: 19ch; }
+    .lead { font-size: 18px; color: var(--muted); max-width: 64ch; margin: 0 0 26px; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    section { padding: 46px 0; border-bottom: 1px solid var(--rule); }
+    h2 { font-family: var(--serif); font-size: 28px; line-height: 1.2; margin: 0 0 10px; }
+    .sub { color: var(--muted); margin: 0 0 24px; max-width: 62ch; font-size: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 22px; }
+    .card-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    .card h3 { margin: 0 0 8px; font-size: 17px; color: var(--ink); }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .sheet-callout { background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 10px; padding: 28px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
     .sheet-callout h2 { font-size: 24px; margin-bottom: 6px; }
     .sheet-callout p { margin: 0; color: var(--muted); max-width: 56ch; }
-
-    footer {
-      padding: 26px 0 38px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .footer-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
+    footer { padding: 26px 0 38px; font-size: 13px; color: var(--muted); }
+    .footer-row { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
     .footer-links { display: flex; gap: 16px; }
   </style>
 </head>
@@ -223,13 +76,13 @@
         <span class="brand-mark" aria-hidden="true">
           <span></span><span></span><span></span><span></span>
         </span>
-        <span>QR Label Maker</span>
+        <span>Set &amp; Signal QR</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#uses">Templates</a>
-        <a href="#features">How it works</a>
+        <a href="#workflows">Workflows</a>
+        <a href="#analytics">Analytics</a>
         <a href="https://setandsignal.com/apps">More tools</a>
-        <a class="btn btn-primary btn-sm" href="/">Open Label Maker</a>
+        <a class="btn btn-primary btn-sm" href="/">Open Studio</a>
       </nav>
     </div>
   </header>
@@ -238,59 +91,59 @@
     <div class="wrap">
       <div class="hero">
         <span class="badge">Free Founding Preview</span>
-        <h1>Print a whole room of numbered QR labels in one click.</h1>
+        <h1>Dynamic QR codes, shortlinks, and print sheets built for live events.</h1>
         <p class="lead">
-          Whether you are tagging every lot at an estate sale, numbering event tables and check-in doors,
-          or labeling storage bins and gear cases, QR Label Maker turns a simple list into crisp,
-          cut-ready sheets straight from your browser.
+          Turn Set &amp; Signal shows, promo reflinks, and custom URLs into editable shortlinks
+          and high-contrast QR codes — complete with bot-filtered scan analytics and cut-ready
+          sheets for doors, tables, bars, and AV gear cases.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="/">Open Label Maker</a>
+          <a class="btn btn-primary" href="/">Open QR &amp; Shortlinks</a>
           <a class="btn" href="https://setandsignal.com/apps">Explore Set &amp; Signal Tools</a>
         </div>
       </div>
 
-      <section id="uses">
-        <h2>Ready-made templates for real jobs</h2>
-        <p class="sub">Start with a preset that matches your team, rename the rooms or codes, and send clean pages straight to your printer.</p>
+      <section id="workflows">
+        <h2>One studio for links, promos, and print signage</h2>
+        <p class="sub">Stop reprinting flyers when a URL changes, and pull unique codes straight from your Set &amp; Signal catalog.</p>
         <div class="grid-3">
           <article class="card">
-            <div class="card-kicker">Estate &amp; Moving</div>
-            <h3>Estate Sale Lots</h3>
-            <p>Group numbered lot tags by room so crews can tag a whole house in minutes, keep every room on its own printed sheet, and speed up pickup day.</p>
+            <div class="card-kicker">Dynamic Shortlinks</div>
+            <h3>Edit destinations anytime</h3>
+            <p>Shortlinks (<code>/r/code</code>) and QR redirects (<code>/q/code</code>) run at the edge with KV caching. Change where a printed poster points without reprinting a single card.</p>
           </article>
           <article class="card">
-            <div class="card-kicker">Venues &amp; Shows</div>
-            <h3>Event Tables &amp; Doors</h3>
-            <p>Print matching QR cards for check-in doors, bar stations, VIP tables, and volunteer booths — grouped neatly by zone so setup moves quickly.</p>
+            <div class="card-kicker">Set &amp; Signal Sync</div>
+            <h3>Events &amp; promo reflinks</h3>
+            <p>Pull upcoming shows and unique promoter reflinks directly from Set &amp; Signal, preserve hash attribution tags, and mint promoter QR cards in one click.</p>
           </article>
           <article class="card">
-            <div class="card-kicker">Gear &amp; Storage</div>
-            <h3>Equipment &amp; Inventory</h3>
-            <p>Create durable numbered labels for shelves, totes, flight cases, and loaner tools so every item shows which rack and kit it belongs to.</p>
+            <div class="card-kicker">Print Shop Sheets</div>
+            <h3>Tables, doors &amp; flight cases</h3>
+            <p>Generate cut-ready sheets with per-zone page breaks for event check-in, VIP tables, venue signage, and AV racks — tracked online or printed offline.</p>
           </article>
         </div>
       </section>
 
-      <section id="features">
-        <h2>Built like a neighborhood print shop</h2>
-        <p class="sub">No logins, no monthly clutter, and no tiny settings to decode before hitting Print.</p>
+      <section id="analytics">
+        <h2>Real scan analytics without creepy tracking</h2>
+        <p class="sub">Built to tell you which flyer, table card, or promoter link actually brought people through the door.</p>
         <div class="grid-2">
           <article class="card">
-            <h3>Automatic page breaks by room</h3>
-            <p>Each room, zone, or storage rack starts at the top of a fresh printed page with a clear header at the top — hand the kitchen stack to one helper and the garage stack to another.</p>
+            <h3>Human scans vs. bot previews</h3>
+            <p>Link unfurlers from Slack, Discord, Meta, WhatsApp, and HEAD probes are separated automatically so your counts reflect real attendees.</p>
           </article>
           <article class="card">
-            <h3>Three label sizes for any sheet</h3>
-            <p>Switch between compact tags for small boxes, standard labels for everyday lot sheets, and large easy-read squares for doors and tabletop signs.</p>
+            <h3>QR vs. shortlink split</h3>
+            <p>Every saved item issues both a shareable shortlink (<code>/r/code</code>) and a QR URL (<code>/q/code</code>) so printed signage and social posts never blur together.</p>
           </article>
           <article class="card">
-            <h3>Built-in cut guides &amp; reliable scans</h3>
-            <p>Every tag prints with crisp dashed cut lines, generous white margins, and high-contrast squares that still scan cleanly even after a busy weekend.</p>
+            <h3>Daily trend, device &amp; location</h3>
+            <p>See daily activity curves, mobile vs. desktop splits, operating systems, top cities/countries, referrers, and downloadable CSV exports.</p>
           </article>
           <article class="card">
-            <h3>No account required</h3>
-            <p>Open the page, type your rooms, and print immediately. Your room names, job titles, and label lists stay right inside your own browser window.</p>
+            <h3>Privacy-first by default</h3>
+            <p>Unique daily scan estimates use a salted one-way daily hash. No raw IP addresses, browser cookies, or ad-network pixels are stored on redirects.</p>
           </article>
         </div>
       </section>
@@ -299,10 +152,10 @@
         <div class="sheet-callout">
           <div>
             <h2>Free Founding Preview</h2>
-            <p>Start printing batch QR sheets right away with no sign-up and no watermarks. Running a full venue or live event too? See the rest of the Set &amp; Signal toolkit.</p>
+            <p>Create offline QR codes and printable sheets instantly, or sign in with your Set &amp; Signal account to unlock dynamic shortlinks, event/reflink sync, and scan analytics.</p>
           </div>
           <div class="cta-row">
-            <a class="btn btn-primary" href="/">Create Your First Sheet</a>
+            <a class="btn btn-primary" href="/">Launch Studio</a>
             <a class="btn" href="https://setandsignal.com/apps">All Set &amp; Signal Apps</a>
           </div>
         </div>
@@ -312,9 +165,9 @@
 
   <footer>
     <div class="wrap footer-row">
-      <span>QR Label Maker · Part of the <a href="https://setandsignal.com/apps">Set &amp; Signal</a> toolkit</span>
+      <span>Set &amp; Signal QR &amp; Shortlinks · Part of the <a href="https://setandsignal.com/apps">Set &amp; Signal</a> toolkit</span>
       <span class="footer-links">
-        <a href="/">Label Maker</a>
+        <a href="/">Studio</a>
         <a href="https://setandsignal.com/apps">All Tools</a>
       </span>
     </div>

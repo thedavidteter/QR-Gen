@@ -1,9 +1,16 @@
 {
   "name": "@setandsignal/qr-gen-worker",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test ./test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260701.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.0.0"
   }
 }

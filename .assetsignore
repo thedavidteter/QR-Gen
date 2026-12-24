@@ -1,6 +1,10 @@
 worker
+worker/**
 docs
+docs/**
 README.md
+ROADMAP.md
 .DS_Store
 .git
+.git/**
 .gitignore

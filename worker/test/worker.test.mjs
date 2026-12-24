@@ -1,163 +1,599 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import worker, { checkPlatformAdminAuth } from '../src/index.ts';
+import { signSession } from '../src/auth.ts';
+import { buildRedirectUrl, validateDestinationUrl, validateSlug } from '../src/security.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
+const MIGRATION_0001 = readFileSync(resolve(HERE, '../migrations/0001_initial.sql'), 'utf8');
 
-function makeEnv(overrides = {}) {
+function normalizeParam(v) {
+  if (v === undefined || v === null) return null;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  return v;
+}
+
+class MockPrepared {
+  constructor(db, sql, params = []) {
+    this.db = db;
+    this.sql = sql;
+    this.params = params;
+  }
+  bind(...values) {
+    return new MockPrepared(this.db, this.sql, values.map(normalizeParam));
+  }
+  async first(col) {
+    const row = this.db.prepare(this.sql).get(...this.params);
+    if (!row) return null;
+    if (col !== undefined) return row[col] ?? null;
+    return { ...row };
+  }
+  async all() {
+    const rows = this.db.prepare(this.sql).all(...this.params).map((r) => ({ ...r }));
+    return { results: rows, success: true, meta: { changes: 0 } };
+  }
+  async run() {
+    const trimmed = this.sql.replace(/--[^\n]*/g, ' ').trim().toUpperCase();
+    if (trimmed.startsWith('SELECT') || trimmed.startsWith('PRAGMA')) {
+      return this.all();
+    }
+    const info = this.db.prepare(this.sql).run(...this.params);
+    return { results: [], success: true, meta: { changes: Number(info.changes ?? 0) } };
+  }
+  _execSync() {
+    const trimmed = this.sql.replace(/--[^\n]*/g, ' ').trim().toUpperCase();
+    if (trimmed.startsWith('SELECT') || trimmed.startsWith('PRAGMA')) {
+      const rows = this.db.prepare(this.sql).all(...this.params).map((r) => ({ ...r }));
+      return { results: rows, success: true, meta: { changes: 0 } };
+    }
+    const info = this.db.prepare(this.sql).run(...this.params);
+    return { results: [], success: true, meta: { changes: Number(info.changes ?? 0) } };
+  }
+}
+
+function makeMockD1(initSql = '') {
+  const raw = new DatabaseSync(':memory:');
+  raw.exec('PRAGMA foreign_keys = ON;');
+  if (initSql) raw.exec(initSql);
+  return {
+    raw,
+    prepare: (sql) => new MockPrepared(raw, sql),
+    async batch(stmts) {
+      raw.exec('BEGIN;');
+      try {
+        const out = stmts.map((s) => s._execSync());
+        raw.exec('COMMIT;');
+        return out;
+      } catch (err) {
+        raw.exec('ROLLBACK;');
+        throw err;
+      }
+    },
+    async exec(sql) {
+      raw.exec(sql);
+      return { count: 1, duration: 0 };
+    },
+  };
+}
+
+function makeMockKv() {
+  const map = new Map();
+  return {
+    map,
+    async get(key, type) {
+      const val = map.get(key);
+      if (val === undefined) return null;
+      return type === 'json' ? JSON.parse(val) : val;
+    },
+    async put(key, value) {
+      map.set(key, typeof value === 'string' ? value : JSON.stringify(value));
+    },
+    async delete(key) {
+      map.delete(key);
+    },
+  };
+}
+
+function makeHubDb() {
+  const db = makeMockD1(`
+    CREATE TABLE state_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  `);
+  const events = [
+    {
+      id: 'ev-sat-showcase',
+      code: 'SAT-101',
+      name: 'Saturday Showcase',
+      date: '2027-02-14',
+      time: '20:00',
+      venue: 'Rat Pak Venue',
+      series: 'Saturday Showcase',
+      live: true,
+      draft: false,
+      archived: false,
+    },
+    {
+      id: 'ev-old-archived',
+      code: 'OLD-1',
+      name: 'Old Archived Show',
+      date: '2025-01-01',
+      time: '19:00',
+      venue: 'Old Room',
+      series: null,
+      live: false,
+      draft: false,
+      archived: true,
+    },
+  ];
+  const reflinks = {
+    DBQU8: {
+      event: 'ev-sat-showcase',
+      src: 'talent',
+      surface: 'socials',
+      promoter: 'TAL-9MDY',
+      note: 'Comic promo link',
+      created: '2026-12-01T12:00:00.000Z',
+    },
+    ZVB5A: {
+      event: 'ev-sat-showcase',
+      src: 'reddit',
+      surface: 'flyer',
+      promoter: '',
+      note: 'Downtown flyer',
+      created: '2026-12-02T12:00:00.000Z',
+    },
+  };
+  db.raw.prepare('INSERT INTO state_kv (key, value) VALUES (?, ?)').run('ss_events', JSON.stringify(events));
+  db.raw.prepare('INSERT INTO state_kv (key, value) VALUES (?, ?)').run('ss_reflinks', JSON.stringify(reflinks));
+  return db;
+}
+
+function makeEnv(overrides = {}, opts = {}) {
   const requested = [];
+  const staticFiles = {
+    '/index.html': readFileSync(resolve(ROOT, 'index.html'), 'utf8'),
+    '/about.html': readFileSync(resolve(ROOT, 'about.html'), 'utf8'),
+  };
+  const db = opts.withDb ? makeMockD1(MIGRATION_0001) : undefined;
+  const hubDb = opts.withHubDb ? makeHubDb() : undefined;
+  const kv = opts.withKv ? makeMockKv() : undefined;
+  const assets = {
+    async fetch(req) {
+      const p = new URL(req.url).pathname;
+      requested.push(p);
+      if (p in staticFiles) {
+        return new Response(staticFiles[p], {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        });
+      }
+      return new Response('Not Found', { status: 404 });
+    },
+  };
+  const setandsignal = {
+    async fetch(input, init) {
+      const urlStr = typeof input === 'string' ? input : input.url;
+      if (urlStr.endsWith('/api/v1/public/events')) {
+        return new Response(
+          JSON.stringify({
+            events: [
+              {
+                id: 'pub-1',
+                title: 'Public Comedy Night',
+                date: '2027-03-01',
+                time: '19:30',
+                venue: 'Main Room',
+                series: 'Comedy Night',
+                live: true,
+                over: false,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (urlStr.endsWith('/api/v1/_oauth/register')) {
+        return new Response(JSON.stringify({ client_id: 'ssc_test.sig123' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (urlStr.endsWith('/api/v1/_oauth/token')) {
+        const bodyText = typeof init?.body === 'string' ? init.body : '';
+        if (bodyText.includes('code=good-code')) {
+          return new Response(
+            JSON.stringify({
+              scope: 'signin',
+              user: {
+                sub: 'hub_u1',
+                kind: 'email',
+                email: 'thedavidteter@gmail.com',
+                email_verified: true,
+                name: 'David Teter',
+                role: 'exec',
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+      }
+      return new Response('Not Found', { status: 404 });
+    },
+  };
+
   return {
     requested,
+    db,
+    hubDb,
+    kv,
     env: {
-      ASSETS: {
-        async fetch(input) {
-          const url = typeof input === 'string' ? new URL(input) : input instanceof URL ? input : new URL(input.url);
-          requested.push(url.pathname);
-          if (url.pathname === '/about.html') {
-            return new Response(readFileSync(resolve(ROOT, 'about.html'), 'utf8'), {
-              status: 200,
-              headers: { 'content-type': 'text/html; charset=utf-8' },
-            });
-          }
-          if (url.pathname === '/index.html') {
-            return new Response(readFileSync(resolve(ROOT, 'index.html'), 'utf8'), {
-              status: 200,
-              headers: { 'content-type': 'text/html; charset=utf-8' },
-            });
-          }
-          return new Response('asset:' + url.pathname, { status: 200 });
-        },
-      },
+      ASSETS: assets,
+      DB: db,
+      HUB_DB: hubDb,
+      LINKS_KV: kv,
+      SETANDSIGNAL: setandsignal,
       PUBLIC_ORIGIN: 'https://qr.setandsignal.com',
       HUB_ORIGIN: 'https://setandsignal.com',
+      OPERATOR_EMAILS: 'thedavidteter@gmail.com',
       ENVIRONMENT: 'production',
       DEV_MODE: 'false',
       DEV_AUTH_BYPASS: 'false',
       FREE_PREVIEW_MODE: 'true',
-      APP_VERSION: '0.1.0',
+      APP_VERSION: '1.0.0',
+      JWT_SECRET: 'test-jwt-secret-key-0123456789abcdef',
       ...overrides,
     },
   };
 }
 
-test('GET and HEAD /health report zero-db static ok status', async () => {
-  const { env } = makeEnv();
-  const res = await worker.fetch(new Request('https://qr.setandsignal.com/health'), env);
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.ok, true);
-  assert.equal(body.app, 'qr-gen');
-  assert.equal(body.mode, 'static-zero-db');
+test('GET /health and /api/contract reflect D1+KV studio mode', async () => {
+  const { env } = makeEnv({}, { withDb: true, withKv: true, withHubDb: true });
+  const h = await worker.fetch(new Request('https://qr.setandsignal.com/health'), env);
+  assert.equal(h.status, 200);
+  const hBody = await h.json();
+  assert.equal(hBody.ok, true);
+  assert.equal(hBody.mode, 'd1-kv-studio');
+  assert.equal(hBody.version, '1.0.0');
 
-  const head = await worker.fetch(new Request('https://qr.setandsignal.com/health', { method: 'HEAD' }), env);
-  assert.equal(head.status, 200);
-  assert.equal(await head.text(), '');
+  const c = await worker.fetch(new Request('https://qr.setandsignal.com/api/contract'), env);
+  assert.equal(c.status, 200);
+  assert.equal(c.headers.get('access-control-allow-origin'), '*');
+  const cBody = await c.json();
+  assert.equal(cBody.storage, 'd1+kv');
+  assert.equal(cBody.endpoints.shortlink, '/r/:code');
+  assert.equal(cBody.endpoints.qrRedirect, '/q/:code');
+  assert.equal(cBody.endpoints.hubReflinks, '/api/hub/reflinks');
+  assert.equal((await worker.fetch(new Request('https://qr.setandsignal.com/api/contract', { method: 'OPTIONS' }), env)).status, 204);
 });
 
-test('GET /api/contract returns v0.1 contract with CORS and OPTIONS preflight', async () => {
-  const { env } = makeEnv();
-  const res = await worker.fetch(new Request('https://qr.setandsignal.com/api/contract'), env);
-  assert.equal(res.status, 200);
-  assert.equal(res.headers.get('access-control-allow-origin'), '*');
-  const body = await res.json();
-  assert.equal(body.contractVersion, '0.1');
-  assert.equal(body.app, 'qr-gen');
-  assert.equal(body.storage, 'none');
-  assert.equal(body.freePreviewMode, true);
-  assert.equal(body.origin, 'https://qr.setandsignal.com');
-  assert.equal(body.hubOrigin, 'https://setandsignal.com');
-  assert.equal(body.endpoints.about, '/about');
+test('security validators block SSRF, self-redirect loops, reserved slugs, and preserve hash fragments', () => {
+  assert.equal(validateDestinationUrl('https://setandsignal.com/shows').ok, true);
+  assert.equal(validateDestinationUrl('javascript:alert(1)').ok, false);
+  assert.equal(validateDestinationUrl('http://localhost:8787/test').ok, false);
+  assert.equal(validateDestinationUrl('http://127.0.0.1/admin').ok, false);
+  assert.equal(validateDestinationUrl('http://169.254.169.254/latest/meta-data').ok, false);
+  assert.equal(validateDestinationUrl('https://user:pass@example.com/').ok, false);
+  assert.equal(validateDestinationUrl('https://qr.setandsignal.com/r/abc', 'https://qr.setandsignal.com').ok, false);
+  assert.equal(validateDestinationUrl('https://qr.setandsignal.com/q/abc', 'https://qr.setandsignal.com').ok, false);
 
-  const options = await worker.fetch(new Request('https://qr.setandsignal.com/api/contract', { method: 'OPTIONS' }), env);
-  assert.equal(options.status, 204);
-});
+  assert.equal(validateSlug('sat-flyer').ok, true);
+  assert.equal(validateSlug('api').ok, false);
+  assert.equal(validateSlug('r').ok, false);
+  assert.equal(validateSlug('bad slug!').ok, false);
 
-test('GET /_platform/summary fails closed (401) when unset, missing, wrong, length-mismatched, or via query param', async () => {
-  const unset = makeEnv();
-  const rUnset = await worker.fetch(
-    new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer nope' } }),
-    unset.env,
+  const merged = buildRedirectUrl(
+    'https://setandsignal.com/after-working-hours-comedy/2026-10-15?existing=1#src=talent&ref=r-dbqu8',
+    { utm_source: 'talent', utm_medium: 'qr', utm_campaign: 'sat-show' },
+    new URLSearchParams('m=qr&extra=ok'),
   );
-  assert.equal(rUnset.status, 401);
-  assert.equal(rUnset.headers.get('cache-control'), 'no-store');
+  assert.match(merged, /#src=talent&ref=r-dbqu8$/);
+  assert.match(merged, /existing=1/);
+  assert.match(merged, /utm_source=talent/);
+  assert.match(merged, /utm_medium=qr/);
+  assert.match(merged, /extra=ok/);
+  assert.equal(new URL(merged).searchParams.has('m'), false);
+});
 
-  const { env } = makeEnv({ PLATFORM_ADMIN_TOKEN: 'qr-secret-12345' });
+test('GET /_platform/summary and /_platform/orgs fail closed and report real D1 counts without fake financials', async () => {
+  const { env } = makeEnv({ PLATFORM_ADMIN_TOKEN: 'fleet-tok-999' }, { withDb: true, withKv: true });
   assert.equal((await worker.fetch(new Request('https://qr.setandsignal.com/_platform/summary'), env)).status, 401);
-  assert.equal(
-    (
-      await worker.fetch(
-        new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer qr-secret-99999' } }),
-        env,
-      )
-    ).status,
-    401,
+  assert.equal((await worker.fetch(new Request('https://qr.setandsignal.com/_platform/summary?token=fleet-tok-999'), env)).status, 401);
+  assert.equal((await worker.fetch(new Request('https://qr.setandsignal.com/_platform/orgs'), env)).status, 401);
+
+  const sumRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer fleet-tok-999' } }),
+    env,
   );
-  assert.equal(
-    (
-      await worker.fetch(
-        new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer short' } }),
-        env,
-      )
-    ).status,
-    401,
-  );
-  assert.equal(
-    (await worker.fetch(new Request('https://qr.setandsignal.com/_platform/summary?token=qr-secret-12345'), env)).status,
-    401,
-  );
+  assert.equal(sumRes.status, 200);
+  const sum = await sumRes.json();
+  assert.equal(sum.counts.orgs, 0);
+  assert.equal(sum.counts.links, 0);
+  assert.equal('mrrCents' in sum.metrics, false);
+  assert.equal('paidOrgs' in sum.counts, false);
+
+  assert.equal(checkPlatformAdminAuth(new Request('https://qr.setandsignal.com/_platform/summary'), {}), false);
 });
 
-test('GET /_platform/summary accepts PLATFORM_ADMIN_TOKEN or ADMIN_TOKEN fallback and omits fake 0s', async () => {
-  const primary = makeEnv({ PLATFORM_ADMIN_TOKEN: 'primary-tok', ADMIN_TOKEN: 'fallback-tok' });
-  assert.equal(
-    (
-      await worker.fetch(
-        new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer fallback-tok' } }),
-        primary.env,
-      )
-    ).status,
-    401,
-  );
+test('Hub OAuth 2.1 SSO flow (/auth/hub -> /signin/callback -> /api/me -> /logout)', async () => {
+  const { env } = makeEnv({}, { withDb: true, withKv: true });
+  const start = await worker.fetch(new Request('https://qr.setandsignal.com/auth/hub?next=/'), env);
+  assert.equal(start.status, 302);
+  const loc = new URL(start.headers.get('location'));
+  assert.equal(loc.pathname, '/api/v1/_oauth/authorize');
+  const state = loc.searchParams.get('state');
+  const setCookies = start.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
 
-  const ok = await worker.fetch(
-    new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer primary-tok' } }),
-    primary.env,
+  const cb = await worker.fetch(
+    new Request(`https://qr.setandsignal.com/signin/callback?code=good-code&state=${encodeURIComponent(state)}`, {
+      headers: { cookie: setCookies },
+    }),
+    env,
   );
-  assert.equal(ok.status, 200);
-  assert.equal(ok.headers.get('cache-control'), 'no-store');
-  const body = await ok.json();
-  assert.equal(body.app, 'qr-gen');
-  assert.deepEqual(body.counts, {});
-  assert.deepEqual(body.metrics, {});
-  for (const key of ['orgs', 'activeOrgs', 'freeOrgs', 'paidOrgs', 'mrrCents', 'netNewMrrCents30d', 'churnedMrrCents30d', 'grossRevenue30dCents']) {
-    assert.equal(key in body, false);
-    assert.equal(key in body.counts, false);
-    assert.equal(key in body.metrics, false);
-  }
+  assert.equal(cb.status, 302);
+  assert.equal(cb.headers.get('location'), '/');
+  const sessionCookie = cb.headers.getSetCookie().find((c) => c.startsWith('qr_session=')).split(';')[0];
 
-  const fallback = makeEnv({ ADMIN_TOKEN: 'fallback-only' });
-  assert.equal(
-    (
-      await worker.fetch(
-        new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer fallback-only' } }),
-        fallback.env,
-      )
-    ).status,
-    200,
+  const meRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/me', { headers: { cookie: sessionCookie } }),
+    env,
   );
-  assert.equal(checkPlatformAdminAuth(new Request('https://qr.setandsignal.com/_platform/summary'), { PLATFORM_ADMIN_TOKEN: '  ' }), false);
+  assert.equal(meRes.status, 200);
+  const me = await meRes.json();
+  assert.equal(me.authenticated, true);
+  assert.equal(me.user.email, 'thedavidteter@gmail.com');
+  assert.equal(me.user.isOperator, true);
+
+  const outRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/logout', { method: 'POST' }),
+    env,
+  );
+  assert.equal(outRes.status, 303);
+  assert.match(outRes.headers.get('set-cookie'), /Max-Age=0/);
 });
 
-test('/ rewrites to /index.html, /about and /about/ rewrite to script-free /about.html, unknown API paths return 404 JSON', async () => {
+test('Link CRUD, KV invalidation, /r vs /q redirects, bot filtering, analytics, and CSV export', async () => {
+  const { env, kv } = makeEnv({ PLATFORM_ADMIN_TOKEN: 'op-token' }, { withDb: true, withKv: true });
+  const auth = { Authorization: 'Bearer op-token', 'content-type': 'application/json' };
+
+  // Unauthenticated /api/links returns 401
+  assert.equal((await worker.fetch(new Request('https://qr.setandsignal.com/api/links'), env)).status, 401);
+
+  // Create dynamic link
+  const createRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links', {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        title: 'Lobby Poster',
+        slug: 'lobby1',
+        destinationUrl: 'https://setandsignal.com/shows#top',
+        utmSource: 'poster',
+        utmMedium: 'qr',
+        utmCampaign: 'feb-show',
+      }),
+    }),
+    env,
+  );
+  assert.equal(createRes.status, 201);
+  const { link } = await createRes.json();
+  assert.equal(link.shortUrl, 'https://qr.setandsignal.com/r/lobby1');
+  assert.equal(link.qrUrl, 'https://qr.setandsignal.com/q/lobby1');
+  assert.equal(kv.map.has('link:lobby1'), true);
+
+  // Duplicate slug -> 409
+  const dupRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links', {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ slug: 'lobby1', destinationUrl: 'https://setandsignal.com/' }),
+    }),
+    env,
+  );
+  assert.equal(dupRes.status, 409);
+
+  // Human QR scan on /q/lobby1
+  const qrHit = await worker.fetch(
+    new Request('https://qr.setandsignal.com/q/lobby1', {
+      headers: {
+        'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
+        'cf-connecting-ip': '203.0.113.10',
+      },
+    }),
+    env,
+  );
+  assert.equal(qrHit.status, 302);
+  assert.match(qrHit.headers.get('location'), /^https:\/\/setandsignal\.com\/shows\?.*utm_source=poster.*#top$/);
+
+  // Human shortlink click on /r/lobby1
+  const linkHit = await worker.fetch(
+    new Request('https://qr.setandsignal.com/r/lobby1', {
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36',
+        referer: 'https://instagram.com/reel/abc',
+        'cf-connecting-ip': '198.51.100.7',
+      },
+    }),
+    env,
+  );
+  assert.equal(linkHit.status, 302);
+
+  // Bot preview on /r/lobby1
+  const botHit = await worker.fetch(
+    new Request('https://qr.setandsignal.com/r/lobby1', {
+      headers: { 'user-agent': 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)' },
+    }),
+    env,
+  );
+  assert.equal(botHit.status, 302);
+
+  // Verify analytics detail
+  const detRes = await worker.fetch(
+    new Request(`https://qr.setandsignal.com/api/links/${link.id}?days=7`, { headers: auth }),
+    env,
+  );
+  assert.equal(detRes.status, 200);
+  const det = await detRes.json();
+  assert.equal(det.summary.scansTotal, 3);
+  assert.equal(det.summary.humanScans, 2);
+  assert.equal(det.summary.botPreviews, 1);
+  assert.equal(det.summary.qrScans, 1);
+  assert.equal(det.summary.linkClicks, 1);
+  assert.equal(det.summary.uniqueDailyEst, 2);
+  assert.equal(det.dailySeries.length, 7);
+  assert.equal(det.referrers.some((r) => r.label === 'instagram.com'), true);
+
+  // Verify overview endpoint
+  const ovRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/analytics/overview?days=7', { headers: auth }),
+    env,
+  );
+  assert.equal(ovRes.status, 200);
+  const ov = await ovRes.json();
+  assert.equal(ov.summary.humanScans, 2);
+
+  // CSV export
+  const csvRes = await worker.fetch(
+    new Request(`https://qr.setandsignal.com/api/links/${link.id}/export.csv`, { headers: auth }),
+    env,
+  );
+  assert.equal(csvRes.status, 200);
+  assert.match(csvRes.headers.get('content-type'), /text\/csv/);
+  const csvText = await csvRes.text();
+  assert.match(csvText, /scanned_at,day_key,channel,is_bot/);
+  assert.match(csvText, /"Slack"/);
+
+  // PATCH destination updates KV immediately
+  const patchRes = await worker.fetch(
+    new Request(`https://qr.setandsignal.com/api/links/${link.id}`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ destinationUrl: 'https://tickets.setandsignal.com/new-url' }),
+    }),
+    env,
+  );
+  assert.equal(patchRes.status, 200);
+  const movedHit = await worker.fetch(new Request('https://qr.setandsignal.com/q/lobby1'), env);
+  assert.match(movedHit.headers.get('location'), /^https:\/\/tickets\.setandsignal\.com\/new-url/);
+
+  // Pause -> 410
+  await worker.fetch(
+    new Request(`https://qr.setandsignal.com/api/links/${link.id}`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ active: false }),
+    }),
+    env,
+  );
+  assert.equal((await worker.fetch(new Request('https://qr.setandsignal.com/r/lobby1'), env)).status, 410);
+
+  // Unknown -> 404
+  assert.equal((await worker.fetch(new Request('https://qr.setandsignal.com/r/missing-slug'), env)).status, 404);
+
+  // Delete -> removes from DB & KV
+  assert.equal((await worker.fetch(new Request(`https://qr.setandsignal.com/api/links/${link.id}`, { method: 'DELETE', headers: auth }), env)).status, 200);
+  assert.equal(kv.map.has('link:lobby1'), false);
+});
+
+test('Set & Signal Hub events/reflinks sync, operator gate, and batch tracked sheet minting', async () => {
+  const { env } = makeEnv({ PLATFORM_ADMIN_TOKEN: 'op-tok' }, { withDb: true, withKv: true, withHubDb: true });
+  const opHeaders = { Authorization: 'Bearer op-tok', 'content-type': 'application/json' };
+
+  // Non-operator member JWT can read public events API fallback but gets 403 on reflinks
+  const memberJwt = await signSession(env.JWT_SECRET, {
+    sub: 'acc_member1',
+    email: 'guest@example.com',
+    name: 'Guest',
+    role: 'member',
+    orgSlug: 'default',
+  });
+  const memberEv = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/hub/events', { headers: { cookie: `qr_session=${memberJwt}` } }),
+    env,
+  );
+  assert.equal(memberEv.status, 200);
+  const memberEvBody = await memberEv.json();
+  assert.equal(memberEvBody.source, 'public_api');
+  assert.equal(memberEvBody.events[0].id, 'pub-1');
+
+  const memberRef = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/hub/reflinks', { headers: { cookie: `qr_session=${memberJwt}` } }),
+    env,
+  );
+  assert.equal(memberRef.status, 403);
+
+  // Operator reads full HUB_DB events (excludes archived by default) and reflinks
+  const opEv = await worker.fetch(new Request('https://qr.setandsignal.com/api/hub/events', { headers: opHeaders }), env);
+  const opEvBody = await opEv.json();
+  assert.equal(opEvBody.source, 'hub_db');
+  assert.equal(opEvBody.count, 1);
+  assert.equal(opEvBody.events[0].id, 'ev-sat-showcase');
+
+  const opRef = await worker.fetch(new Request('https://qr.setandsignal.com/api/hub/reflinks', { headers: opHeaders }), env);
+  const opRefBody = await opRef.json();
+  assert.equal(opRefBody.count, 2);
+
+  // Sync reflinks for event
+  const syncRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links/sync-reflinks', {
+      method: 'POST',
+      headers: opHeaders,
+      body: JSON.stringify({ eventId: 'ev-sat-showcase' }),
+    }),
+    env,
+  );
+  assert.equal(syncRes.status, 200);
+  const syncBody = await syncRes.json();
+  assert.equal(syncBody.created, 2);
+  assert.equal(syncBody.skipped, 0);
+
+  // Re-sync is idempotent
+  const syncAgain = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links/sync-reflinks', {
+      method: 'POST',
+      headers: opHeaders,
+      body: JSON.stringify({ eventId: 'ev-sat-showcase' }),
+    }),
+    env,
+  );
+  const syncAgainBody = await syncAgain.json();
+  assert.equal(syncAgainBody.created, 0);
+  assert.equal(syncAgainBody.skipped, 2);
+
+  // Batch mint tracked station sheets
+  const batchRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links/batch', {
+      method: 'POST',
+      headers: opHeaders,
+      body: JSON.stringify({
+        destinationUrl: 'https://setandsignal.com/saturday-showcase/2027-02-14',
+        eventId: 'ev-sat-showcase',
+        eventName: 'Saturday Showcase',
+        prefix: 'sat',
+        areas: [{ name: 'Main Floor', code: 'MF' }, { name: 'Door', code: 'DR' }],
+        count: 2,
+      }),
+    }),
+    env,
+  );
+  assert.equal(batchRes.status, 201);
+  const batchBody = await batchRes.json();
+  assert.equal(batchBody.count, 4);
+  assert.equal(batchBody.links[0].qrUrl, 'https://qr.setandsignal.com/q/sat-mf-001');
+});
+
+test('Static / and script-free /about remove legacy estate-sale copy and wrangler.jsonc binds D1/KV/Hub', async () => {
   const { env, requested } = makeEnv();
 
   const home = await worker.fetch(new Request('https://qr.setandsignal.com/'), env);
   assert.equal(home.status, 200);
   assert.equal(requested.at(-1), '/index.html');
+  const homeHtml = await home.text();
+  assert.equal(/caring transitions|estate sale|oak street/i.test(homeHtml), false);
 
   for (const path of ['/about', '/about/']) {
     const about = await worker.fetch(new Request(`https://qr.setandsignal.com${path}`), env);
@@ -165,29 +601,18 @@ test('/ rewrites to /index.html, /about and /about/ rewrite to script-free /abou
     assert.equal(requested.at(-1), '/about.html');
     const html = await about.text();
     assert.equal(/<script\b/i.test(html), false, 'about.html must be script-free');
-    assert.equal(html.trim().endsWith('</html>'), true, 'about.html must end cleanly with </html>');
+    assert.equal(/caring transitions|estate sale/i.test(html), false);
+    assert.equal(html.trim().endsWith('</html>'), true);
     assert.match(html, /Free Founding Preview/i);
     assert.match(html, /https:\/\/setandsignal\.com\/apps/);
   }
 
-  const missingApi = await worker.fetch(new Request('https://qr.setandsignal.com/api/nonexistent'), env);
-  assert.equal(missingApi.status, 404);
-  const errBody = await missingApi.json();
-  assert.equal(errBody.error, 'not_found');
-});
-
-test('worker/wrangler.jsonc configures qr.setandsignal.com, prod safety vars, and static asset flags', () => {
-  const raw = readFileSync(resolve(HERE, '../wrangler.jsonc'), 'utf8');
-  const cfg = JSON.parse(raw);
+  const cfg = JSON.parse(readFileSync(resolve(HERE, '../wrangler.jsonc'), 'utf8'));
   assert.equal(cfg.routes[0].pattern, 'qr.setandsignal.com/*');
-  assert.equal(cfg.routes[0].zone_name, 'setandsignal.com');
-  assert.equal(cfg.vars.PUBLIC_ORIGIN, 'https://qr.setandsignal.com');
-  assert.equal(cfg.vars.HUB_ORIGIN, 'https://setandsignal.com');
-  assert.equal(cfg.vars.ENVIRONMENT, 'production');
-  assert.equal(cfg.vars.DEV_MODE, 'false');
-  assert.equal(cfg.vars.DEV_AUTH_BYPASS, 'false');
-  assert.equal(cfg.vars.FREE_PREVIEW_MODE, 'true');
-  assert.equal(cfg.assets.directory, '..');
-  assert.equal(cfg.assets.html_handling, 'none');
-  assert.equal(cfg.assets.run_worker_first, true);
+  assert.equal(cfg.d1_databases.some((d) => d.binding === 'DB' && d.database_name === 'qr-gen-db'), true);
+  assert.equal(cfg.d1_databases.some((d) => d.binding === 'HUB_DB' && d.database_name === 'setandsignal_db'), true);
+  assert.equal(cfg.kv_namespaces.some((k) => k.binding === 'LINKS_KV'), true);
+  assert.equal(cfg.services.some((s) => s.binding === 'SETANDSIGNAL' && s.service === 'setandsignal'), true);
+  assert.equal(cfg.observability.enabled, true);
+  assert.equal(cfg.observability.traces.enabled, true);
 });

@@ -2,21 +2,47 @@
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "qr-gen",
   "main": "src/index.ts",
-  "compatibility_date": "2026-09-10",
+  "compatibility_date": "2026-12-01",
   "routes": [
     {
       "pattern": "qr.setandsignal.com/*",
       "zone_name": "setandsignal.com"
     }
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "qr-gen-db",
+      "database_id": "061985b1-9a3e-4712-a694-8dd405debb0e",
+      "migrations_dir": "migrations"
+    },
+    {
+      "binding": "HUB_DB",
+      "database_name": "setandsignal_db",
+      "database_id": "b788209d-f0df-4aa0-9597-9fed9b8f87d5"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "LINKS_KV",
+      "id": "df8737aef4e6402c804a0e81b31f57d4"
+    }
+  ],
+  "services": [
+    {
+      "binding": "SETANDSIGNAL",
+      "service": "setandsignal"
+    }
+  ],
   "vars": {
     "PUBLIC_ORIGIN": "https://qr.setandsignal.com",
     "HUB_ORIGIN": "https://setandsignal.com",
+    "OPERATOR_EMAILS": "thedavidteter@gmail.com",
     "ENVIRONMENT": "production",
     "DEV_MODE": "false",
     "DEV_AUTH_BYPASS": "false",
     "FREE_PREVIEW_MODE": "true",
-    "APP_VERSION": "0.1.0"
+    "APP_VERSION": "1.0.0"
   },
   "assets": {
     "directory": "..",
@@ -26,7 +52,7 @@
   },
   "observability": {
     "enabled": true,
-    "logs": { "enabled": true, "invocation_logs": true },
-    "traces": { "enabled": true }
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
   }
 }
