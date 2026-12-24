@@ -29,6 +29,10 @@ import {
   startBillingCheckout,
 } from './billing.ts';
 import { SS_CHECKOUT_JS } from './ss-checkout-asset.ts';
+import { QR_HELP_HTML } from './help-page.ts';
+import { ogCardPngResponse } from './og-card.ts';
+import { PLATFORM_CORE_VERSION } from './platform-core/index.ts';
+import { renderRobotsTxt, renderSitemapXml, textResponse } from './platform-core/seo/robots-sitemap.ts';
 
 export type { Env };
 export { checkPlatformAdminAuth, checkPlatformAdminAuthAsync };
@@ -104,6 +108,12 @@ export default {
             platformOrgs: '/_platform/orgs',
             icon: '/icon.svg',
             about: '/about',
+            pricing: '/pricing',
+            help: '/help',
+            robots: '/robots.txt',
+            sitemap: '/sitemap.xml',
+            ogCard: '/og-card.png',
+            platformCoreVersion: PLATFORM_CORE_VERSION,
             shortlink: '/r/:code',
             qrRedirect: '/q/:code',
             hubAuth: '/auth/hub',
@@ -402,6 +412,62 @@ export default {
 
     if (method !== 'GET' && method !== 'HEAD') {
       return new Response('Method Not Allowed', { status: 405 });
+    }
+
+    if (pathname === '/robots.txt') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      const origin = nonEmpty(env.PUBLIC_ORIGIN) ?? DEFAULT_PUBLIC_ORIGIN;
+      const res = textResponse(
+        renderRobotsTxt({
+          origin,
+          disallow: ['/api/', '/_platform/', '/v1/', '/auth/', '/signin/'],
+        }),
+        'text/plain; charset=utf-8',
+        3600,
+      );
+      return method === 'HEAD' ? new Response(null, { status: 200, headers: res.headers }) : res;
+    }
+
+    if (pathname === '/sitemap.xml') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      const origin = nonEmpty(env.PUBLIC_ORIGIN) ?? DEFAULT_PUBLIC_ORIGIN;
+      const res = textResponse(
+        renderSitemapXml(origin, [
+          { path: '/', changefreq: 'weekly', priority: 1.0 },
+          { path: '/about', changefreq: 'weekly', priority: 0.9 },
+          { path: '/pricing', changefreq: 'monthly', priority: 0.7 },
+          { path: '/help', changefreq: 'monthly', priority: 0.8 },
+        ]),
+        'application/xml; charset=utf-8',
+        3600,
+      );
+      return method === 'HEAD' ? new Response(null, { status: 200, headers: res.headers }) : res;
+    }
+
+    if (pathname === '/og-card.png') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      const res = ogCardPngResponse(86400);
+      return method === 'HEAD' ? new Response(null, { status: 200, headers: res.headers }) : res;
+    }
+
+    if (pathname === '/help' || pathname === '/help/') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      return new Response(method === 'HEAD' ? null : QR_HELP_HTML, {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'public, max-age=300',
+          'x-content-type-options': 'nosniff',
+        },
+      });
     }
 
     if (pathname === '/') {

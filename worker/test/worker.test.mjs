@@ -613,7 +613,7 @@ test('Static / and script-free /about remove legacy estate-sale copy and wrangle
     assert.equal(about.status, 200);
     assert.equal(requested.at(-1), '/about.html');
     const html = await about.text();
-    assert.equal(/<script\b/i.test(html), false, 'about.html must be script-free');
+    assert.equal(/<script\b/i.test(html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, '')), false, 'about.html must be script-free');
     assert.equal(/caring transitions|estate sale/i.test(html), false);
     assert.equal(html.trim().endsWith('</html>'), true);
     assert.match(html, /Free Founding Preview/i);
@@ -884,11 +884,53 @@ test('Community-first index.html, script-free about.html and pricing.html avoid 
     const res = await worker.fetch(new Request(`https://qr.setandsignal.com${path}`), env);
     assert.equal(res.status, 200);
     const html = await res.text();
-    assert.equal(/<script\b/i.test(html), false, `${path} must be script-free`);
+    assert.equal(/<script\b/i.test(html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, '')), false, `${path} must be script-free`);
     assert.equal(/caring transitions|estate sale|oak street/i.test(html), false);
     assert.match(html, /QR Studio/);
     assert.match(html, /https:\/\/setandsignal\.com\/apps/);
   }
+});
+
+test('QR Studio serves /robots.txt, /sitemap.xml, /og-card.png, /help, standardized /about SEO, and batch progress bar', async () => {
+  const { env } = makeEnv();
+
+  const robots = await worker.fetch(new Request('https://qr.setandsignal.com/robots.txt'), env);
+  assert.equal(robots.status, 200);
+  assert.match(await robots.text(), /Sitemap: https:\/\/qr\.setandsignal\.com\/sitemap\.xml/);
+
+  const sitemap = await worker.fetch(new Request('https://qr.setandsignal.com/sitemap.xml'), env);
+  assert.equal(sitemap.status, 200);
+  assert.match(await sitemap.text(), /https:\/\/qr\.setandsignal\.com\/help/);
+
+  const og = await worker.fetch(new Request('https://qr.setandsignal.com/og-card.png'), env);
+  assert.equal(og.status, 200);
+  assert.equal(og.headers.get('content-type'), 'image/png');
+  const bytes = new Uint8Array(await og.arrayBuffer());
+  assert.equal(bytes[0], 0x89);
+  assert.equal(bytes[1], 0x50);
+
+  const helpRes = await worker.fetch(new Request('https://qr.setandsignal.com/help'), env);
+  assert.equal(helpRes.status, 200);
+  const helpHtml = await helpRes.text();
+  assert.match(helpHtml, /<header/);
+  assert.match(helpHtml, /<main/);
+  assert.match(helpHtml, /<details/);
+  assert.match(helpHtml, /Provided free to the community by/);
+  assert.match(helpHtml, /How this connects across the ecosystem/);
+  assert.match(helpHtml, /hello@setandsignal\.com/);
+
+  const aboutHtml = await (await worker.fetch(new Request('https://qr.setandsignal.com/about'), env)).text();
+  assert.match(aboutHtml, /Who it's for/);
+  assert.match(aboutHtml, /What it solves \/ replaces/);
+  assert.match(aboutHtml, /Your first 3 minutes \(happy path\)/);
+  assert.match(aboutHtml, /application\/ld\+json/);
+  assert.match(aboutHtml, /hello@setandsignal\.com/);
+
+  const homeHtml = await (await worker.fetch(new Request('https://qr.setandsignal.com/'), env)).text();
+  assert.match(homeHtml, /id="batchProgressBar"/);
+  assert.match(homeHtml, /role="progressbar"/);
+  assert.match(homeHtml, /ss-ui\.js/);
+  assert.match(homeHtml, /hello@setandsignal\.com/);
 });
 
 test('Hub SSO resolves canonical orgSlug from plan.room (ignoring hubUser.site), enables co-member sharing, and isolates other orgs', async () => {

@@ -1,0 +1,885 @@
+/**
+ * ui/resilience.ts — Shared CSS resilience, progress bar, alert recovery, and 3-step FTU
+ * HTML/JS primitives (MIT). Zero runtime dependencies, ES2020-safe, no DOM globals.
+ */
+
+function escapeHtml(value: string): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+/**
+ * Shared resilience stylesheet covering:
+ * - Long-name overflow protection (.ss-truncate, .truncate, .ss-wrap-anywhere, .ss-min-0)
+ * - Loading states (.ss-skeleton, .ss-spinner, [aria-busy="true"])
+ * - Determinate & indeterminate progress bars (.ss-progress, progress.ss-progress-bar)
+ * - Accessible alert banners (.ss-alert[role="alert"])
+ * - Standard 3-step FTU onboarding empty-state cards (.ss-ftu-card, .ss-ftu-steps)
+ * - Light & dark mode contrast tokens + prefers-reduced-motion
+ */
+export const UI_RESILIENCE_CSS = `
+:root {
+  --ss-ui-bg: #faf9f6;
+  --ss-ui-surface: #ffffff;
+  --ss-ui-surface-alt: #f3f1ec;
+  --ss-ui-ink: #17150f;
+  --ss-ui-muted: #57534a;
+  --ss-ui-border: rgba(23, 21, 15, 0.16);
+  --ss-ui-accent: #ff6600;
+  --ss-ui-accent-ink: #ffffff;
+  --ss-ui-danger-bg: #fef2f2;
+  --ss-ui-danger-border: #dc2626;
+  --ss-ui-danger-ink: #7f1d1d;
+  --ss-ui-focus: #2563eb;
+  --ss-ui-skeleton-base: #e7e5df;
+  --ss-ui-skeleton-hi: #f5f4f0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ss-ui-bg: #111110;
+    --ss-ui-surface: #1b1a17;
+    --ss-ui-surface-alt: #24221e;
+    --ss-ui-ink: #f3f1ea;
+    --ss-ui-muted: #b8b3a6;
+    --ss-ui-border: rgba(243, 241, 234, 0.18);
+    --ss-ui-accent: #ff7a1f;
+    --ss-ui-accent-ink: #14120d;
+    --ss-ui-danger-bg: #3b1214;
+    --ss-ui-danger-border: #f87171;
+    --ss-ui-danger-ink: #fee2e2;
+    --ss-ui-focus: #60a5fa;
+    --ss-ui-skeleton-base: #2a2823;
+    --ss-ui-skeleton-hi: #38352e;
+  }
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+main,
+section,
+article,
+header,
+footer,
+aside,
+nav,
+.card,
+[class*="card"],
+[class*="panel"],
+.ss-card,
+.ss-ftu-card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+li,
+td,
+th,
+dd,
+dt,
+label,
+summary,
+figcaption,
+blockquote,
+.ss-alert-message,
+.ss-alert-msg {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+  max-width: 100%;
+}
+
+pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+code {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.ss-min-0 {
+  min-width: 0;
+}
+
+.ss-truncate,
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ss-wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ss-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+[aria-busy="true"] {
+  cursor: progress;
+}
+
+.ss-is-busy {
+  opacity: 0.78;
+  transition: opacity 0.15s ease;
+}
+
+.ss-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--ss-ui-skeleton-base) 25%,
+    var(--ss-ui-skeleton-hi) 50%,
+    var(--ss-ui-skeleton-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: ss-shimmer 1.4s ease-in-out infinite;
+  min-height: 1em;
+}
+
+@keyframes ss-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.ss-spinner {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  border: 2px solid var(--ss-ui-border);
+  border-top-color: var(--ss-ui-accent);
+  border-radius: 50%;
+  animation: ss-spin 0.75s linear infinite;
+  vertical-align: middle;
+}
+
+@keyframes ss-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ss-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ss-progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.875rem;
+  color: var(--ss-ui-ink);
+  min-width: 0;
+}
+
+.ss-progress-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--ss-ui-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ss-progress {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--ss-ui-surface-alt);
+  border: 1px solid var(--ss-ui-border);
+  overflow: hidden;
+}
+
+.ss-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--ss-ui-accent);
+  transition: width 0.2s ease;
+}
+
+.ss-progress[data-indeterminate="true"] .ss-progress-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  animation: ss-indeterminate 1.25s ease-in-out infinite;
+}
+
+progress.ss-progress-bar {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border: 1px solid var(--ss-ui-border);
+  border-radius: 999px;
+  background: var(--ss-ui-surface-alt);
+  overflow: hidden;
+}
+
+progress.ss-progress-bar::-webkit-progress-bar {
+  background: var(--ss-ui-surface-alt);
+  border-radius: 999px;
+}
+
+progress.ss-progress-bar::-webkit-progress-value {
+  background: var(--ss-ui-accent);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+progress.ss-progress-bar::-moz-progress-bar {
+  background: var(--ss-ui-accent);
+  border-radius: 999px;
+}
+
+progress.ss-progress-bar:indeterminate {
+  background: linear-gradient(
+    90deg,
+    var(--ss-ui-surface-alt) 25%,
+    var(--ss-ui-accent) 50%,
+    var(--ss-ui-surface-alt) 75%
+  );
+  background-size: 200% 100%;
+  animation: ss-shimmer 1.25s linear infinite;
+}
+
+@keyframes ss-indeterminate {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}
+
+.ss-alert[role="alert"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ss-ui-danger-border);
+  background: var(--ss-ui-danger-bg);
+  color: var(--ss-ui-danger-ink);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ss-alert-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.ss-alert-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.ss-alert-message {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.ss-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ss-alert-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1.5px solid var(--ss-ui-danger-border);
+  background: var(--ss-ui-surface);
+  color: var(--ss-ui-ink);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.ss-alert-support {
+  color: inherit;
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ss-ftu-card {
+  padding: 24px;
+  border-radius: 14px;
+  border: 1px solid var(--ss-ui-border);
+  background: var(--ss-ui-surface);
+  color: var(--ss-ui-ink);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ss-ftu-eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ss-ui-accent);
+}
+
+.ss-ftu-title {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.ss-ftu-subtitle {
+  margin: 0 0 18px;
+  font-size: 0.95rem;
+  color: var(--ss-ui-muted);
+  line-height: 1.5;
+}
+
+.ss-ftu-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .ss-ftu-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ss-ftu-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--ss-ui-surface-alt);
+  border: 1px solid var(--ss-ui-border);
+  min-width: 0;
+}
+
+.ss-ftu-num {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--ss-ui-accent);
+  color: var(--ss-ui-accent-ink);
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.ss-ftu-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ss-ftu-step-title {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.ss-ftu-step-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ss-ui-muted);
+  line-height: 1.45;
+}
+
+.ss-ftu-actions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ss-ftu-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: var(--ss-ui-accent);
+  color: var(--ss-ui-accent-ink);
+  font-weight: 700;
+  font-size: 0.925rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ss-support-footer {
+  margin-top: 32px;
+  padding: 18px 20px;
+  border-top: 1px solid var(--ss-ui-border);
+  color: var(--ss-ui-muted);
+  font-size: 0.875rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+
+.ss-support-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.ss-support-footer a {
+  color: var(--ss-ui-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ss-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  padding: 10px 14px;
+  background: var(--ss-ui-ink);
+  color: var(--ss-ui-surface);
+  border-radius: 8px;
+  font-weight: 700;
+  z-index: 1000;
+  text-decoration: none;
+}
+
+.ss-skip-link:focus {
+  left: 12px;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--ss-ui-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-skeleton,
+  .ss-spinner,
+  .ss-progress[data-indeterminate="true"] .ss-progress-fill,
+  progress.ss-progress-bar:indeterminate {
+    animation: none;
+  }
+  .ss-progress-fill,
+  progress.ss-progress-bar::-webkit-progress-value,
+  .ss-is-busy {
+    transition: none;
+  }
+}
+`.trim()
+
+export interface ProgressBarHtmlOptions {
+  id?: string
+  label: string
+  value?: number
+  max?: number
+  indeterminate?: boolean
+  showText?: boolean
+}
+
+/** Render an accessible determinate or indeterminate progress bar HTML fragment. */
+export function renderProgressBarHtml(opts: ProgressBarHtmlOptions): string {
+  const maxVal = typeof opts.max === 'number' && opts.max > 0 ? opts.max : 100
+  const indeterminate = opts.indeterminate === true || opts.value === undefined
+  const rawVal = typeof opts.value === 'number' && !Number.isNaN(opts.value) ? opts.value : 0
+  const clamped = Math.max(0, Math.min(maxVal, rawVal))
+  const pct = Math.round((clamped / maxVal) * 100)
+  const idAttr = opts.id ? ` id="${escapeHtml(opts.id)}"` : ''
+  const label = escapeHtml(opts.label)
+  const valueText = indeterminate ? 'Loading...' : `${pct}% (${clamped}/${maxVal})`
+  const showText = opts.showText !== false
+
+  const headerHtml =
+    `<div class="ss-progress-header">` +
+    `<span class="ss-progress-label-text ss-truncate">${label}</span>` +
+    (showText ? `<span class="ss-progress-value">${escapeHtml(valueText)}</span>` : '') +
+    `</div>`
+
+  if (indeterminate) {
+    return (
+      `<div class="ss-progress-wrap"${idAttr}>` +
+      headerHtml +
+      `<div class="ss-progress" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${maxVal}" data-indeterminate="true">` +
+      `<div class="ss-progress-fill"></div>` +
+      `</div>` +
+      `</div>`
+    )
+  }
+
+  return (
+    `<div class="ss-progress-wrap"${idAttr}>` +
+    headerHtml +
+    `<div class="ss-progress" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${maxVal}" aria-valuenow="${clamped}">` +
+    `<div class="ss-progress-fill" style="width:${pct}%"></div>` +
+    `</div>` +
+    `</div>`
+  )
+}
+
+export interface ErrorBannerHtmlOptions {
+  id?: string
+  title?: string
+  message: string
+  retryId?: string
+  retryLabel?: string
+  helpHref?: string
+  supportEmail?: string
+}
+
+/** Render an accessible role="alert" error recovery banner with Retry button and Support links. */
+export function renderErrorBannerHtml(opts: ErrorBannerHtmlOptions): string {
+  const idAttr = opts.id ? ` id="${escapeHtml(opts.id)}"` : ''
+  const retryIdAttr = opts.retryId ? ` id="${escapeHtml(opts.retryId)}"` : ''
+  const retryLabel = escapeHtml(opts.retryLabel || 'Retry')
+  const helpHref = escapeHtml(opts.helpHref || '/help')
+  const email = escapeHtml(opts.supportEmail || 'hello@setandsignal.com')
+  const titleHtml = opts.title
+    ? `<strong class="ss-alert-title ss-wrap-anywhere">${escapeHtml(opts.title)}</strong>`
+    : ''
+
+  return (
+    `<div class="ss-alert"${idAttr} role="alert" aria-live="assertive">` +
+    `<div class="ss-alert-body ss-min-0">` +
+    titleHtml +
+    `<p class="ss-alert-message ss-wrap-anywhere">${escapeHtml(opts.message)}</p>` +
+    `</div>` +
+    `<div class="ss-alert-actions">` +
+    `<button type="button" class="ss-alert-retry"${retryIdAttr}>${retryLabel}</button>` +
+    `<a class="ss-alert-support" href="${helpHref}">Help</a>` +
+    `<a class="ss-alert-support" href="mailto:${email}">Contact support</a>` +
+    `</div>` +
+    `</div>`
+  )
+}
+
+export interface FtuStepSpec {
+  title: string
+  desc: string
+}
+
+export interface FtuCardHtmlOptions {
+  id?: string
+  eyebrow?: string
+  title: string
+  subtitle?: string
+  steps: readonly [FtuStepSpec, FtuStepSpec, FtuStepSpec]
+  ctaLabel: string
+  ctaHref?: string
+  ctaId?: string
+}
+
+/** Render a standardized 3-step first-time-use (FTU) onboarding empty-state card. */
+export function renderFtuCardHtml(opts: FtuCardHtmlOptions): string {
+  const idAttr = opts.id ? ` id="${escapeHtml(opts.id)}"` : ''
+  const eyebrowHtml = opts.eyebrow
+    ? `<p class="ss-ftu-eyebrow">${escapeHtml(opts.eyebrow)}</p>`
+    : ''
+  const subtitleHtml = opts.subtitle
+    ? `<p class="ss-ftu-subtitle ss-wrap-anywhere">${escapeHtml(opts.subtitle)}</p>`
+    : ''
+
+  const stepsHtml = opts.steps
+    .map((step, idx) => {
+      return (
+        `<li class="ss-ftu-step ss-min-0">` +
+        `<span class="ss-ftu-num" aria-hidden="true">${idx + 1}</span>` +
+        `<div class="ss-ftu-step-body ss-min-0">` +
+        `<h3 class="ss-ftu-step-title ss-wrap-anywhere">${escapeHtml(step.title)}</h3>` +
+        `<p class="ss-ftu-step-desc ss-wrap-anywhere">${escapeHtml(step.desc)}</p>` +
+        `</div>` +
+        `</li>`
+      )
+    })
+    .join('')
+
+  const ctaIdAttr = opts.ctaId ? ` id="${escapeHtml(opts.ctaId)}"` : ''
+  const ctaHtml = opts.ctaHref
+    ? `<a class="ss-ftu-cta"${ctaIdAttr} href="${escapeHtml(opts.ctaHref)}">${escapeHtml(opts.ctaLabel)}</a>`
+    : `<button type="button" class="ss-ftu-cta"${ctaIdAttr}>${escapeHtml(opts.ctaLabel)}</button>`
+
+  return (
+    `<section class="ss-ftu-card"${idAttr} aria-label="${escapeHtml(opts.title)}">` +
+    eyebrowHtml +
+    `<h2 class="ss-ftu-title ss-wrap-anywhere">${escapeHtml(opts.title)}</h2>` +
+    subtitleHtml +
+    `<ol class="ss-ftu-steps">${stepsHtml}</ol>` +
+    `<div class="ss-ftu-actions">${ctaHtml}</div>` +
+    `</section>`
+  )
+}
+
+/** Verbatim copy of src/ui/ss-ui.js for SSR/Worker serving without static file reads. */
+export const SS_UI_JS = `/* ss-ui.js — Zero-dependency UI resilience & onboarding runtime (MIT).
+ * Pure DOM node builder (createElement / textContent only). Safe for strict CSP & white-label consumers.
+ * Exposes window.SSUI: setBusy, setProgress, setIndeterminate, showAlert, clearAlert, renderFtu.
+ */
+(function (global) {
+  'use strict';
+
+  function clearChildren(node) {
+    if (!node) return;
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function makeEl(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  }
+
+  function setBusy(el, busy, label) {
+    if (!el) return;
+    var isBusy = Boolean(busy);
+    if (isBusy) {
+      el.setAttribute('aria-busy', 'true');
+      if (el.classList) el.classList.add('ss-is-busy');
+      if (label) el.setAttribute('data-ss-busy-label', String(label));
+    } else {
+      el.removeAttribute('aria-busy');
+      if (el.classList) el.classList.remove('ss-is-busy');
+      el.removeAttribute('data-ss-busy-label');
+    }
+    var statusEl = el.querySelector ? el.querySelector('[data-ss-busy-text]') : null;
+    if (statusEl && label !== undefined) {
+      statusEl.textContent = isBusy ? String(label) : '';
+    }
+  }
+
+  function findBar(el) {
+    if (!el) return null;
+    if (el.tagName === 'PROGRESS' || el.getAttribute('role') === 'progressbar') return el;
+    return el.querySelector ? el.querySelector('progress, [role="progressbar"]') : null;
+  }
+
+  function updateLabel(el, label, suffix) {
+    if (!el || !el.querySelector) return;
+    var labelEl = el.querySelector('.ss-progress-label-text');
+    if (labelEl && label !== undefined && label !== null) {
+      labelEl.textContent = String(label);
+    }
+    var valEl = el.querySelector('.ss-progress-value');
+    if (valEl && suffix !== undefined) {
+      valEl.textContent = String(suffix);
+    }
+  }
+
+  function setProgress(el, done, total, label) {
+    var bar = findBar(el);
+    if (!bar) return;
+    var maxVal = Number(total);
+    if (!isFinite(maxVal) || maxVal <= 0) maxVal = 100;
+    var curVal = Number(done);
+    if (!isFinite(curVal) || curVal < 0) curVal = 0;
+    if (curVal > maxVal) curVal = maxVal;
+    var pct = Math.round((curVal / maxVal) * 100);
+
+    bar.removeAttribute('data-indeterminate');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', String(maxVal));
+    bar.setAttribute('aria-valuenow', String(curVal));
+    if (label) bar.setAttribute('aria-label', String(label));
+
+    if (bar.tagName === 'PROGRESS') {
+      bar.max = maxVal;
+      bar.value = curVal;
+    } else {
+      var fill = bar.querySelector ? bar.querySelector('.ss-progress-fill') : null;
+      if (fill) fill.style.width = pct + '%';
+    }
+    updateLabel(el, label, pct + '% (' + curVal + '/' + maxVal + ')');
+  }
+
+  function setIndeterminate(el, active, label) {
+    var bar = findBar(el);
+    if (!bar) return;
+    var on = active !== false;
+    if (on) {
+      bar.setAttribute('data-indeterminate', 'true');
+      bar.removeAttribute('aria-valuenow');
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', '100');
+      if (label) bar.setAttribute('aria-label', String(label));
+      if (bar.tagName === 'PROGRESS') {
+        bar.removeAttribute('value');
+      } else {
+        var fill = bar.querySelector ? bar.querySelector('.ss-progress-fill') : null;
+        if (fill) fill.style.width = '';
+      }
+      updateLabel(el, label, 'Loading...');
+    } else {
+      bar.removeAttribute('data-indeterminate');
+      setProgress(el, 100, 100, label);
+    }
+  }
+
+  function clearAlert(container) {
+    if (!container) return;
+    clearChildren(container);
+  }
+
+  function showAlert(container, opts) {
+    if (!container) return null;
+    var cfg = opts || {};
+    clearChildren(container);
+
+    var banner = makeEl('div', 'ss-alert');
+    banner.setAttribute('role', 'alert');
+    banner.setAttribute('aria-live', 'assertive');
+
+    var body = makeEl('div', 'ss-alert-body ss-min-0');
+    if (cfg.title) {
+      body.appendChild(makeEl('strong', 'ss-alert-title ss-wrap-anywhere', cfg.title));
+    }
+    body.appendChild(
+      makeEl('p', 'ss-alert-message ss-wrap-anywhere', cfg.message || 'Unable to load data right now.')
+    );
+    banner.appendChild(body);
+
+    var actions = makeEl('div', 'ss-alert-actions');
+    if (typeof cfg.onRetry === 'function') {
+      var retryBtn = makeEl('button', 'ss-alert-retry', cfg.retryLabel || 'Retry');
+      retryBtn.type = 'button';
+      retryBtn.addEventListener('click', function () {
+        cfg.onRetry();
+      });
+      actions.appendChild(retryBtn);
+    }
+
+    var helpHref = cfg.helpHref || '/help';
+    var helpLink = makeEl('a', 'ss-alert-support', 'Help');
+    helpLink.href = helpHref;
+    actions.appendChild(helpLink);
+
+    var email = cfg.supportEmail || 'hello@setandsignal.com';
+    var mailLink = makeEl('a', 'ss-alert-support', 'Contact support');
+    mailLink.href = 'mailto:' + email;
+    actions.appendChild(mailLink);
+
+    banner.appendChild(actions);
+    container.appendChild(banner);
+    return banner;
+  }
+
+  function renderFtu(container, opts) {
+    if (!container) return null;
+    var cfg = opts || {};
+    clearChildren(container);
+
+    var card = makeEl('section', 'ss-ftu-card');
+    card.setAttribute('aria-label', cfg.title || 'Getting started');
+
+    if (cfg.eyebrow) {
+      card.appendChild(makeEl('p', 'ss-ftu-eyebrow', cfg.eyebrow));
+    }
+    card.appendChild(makeEl('h2', 'ss-ftu-title ss-wrap-anywhere', cfg.title || 'Get started in 3 steps'));
+    if (cfg.subtitle) {
+      card.appendChild(makeEl('p', 'ss-ftu-subtitle ss-wrap-anywhere', cfg.subtitle));
+    }
+
+    var steps = Array.isArray(cfg.steps) ? cfg.steps.slice(0, 3) : [];
+    var list = makeEl('ol', 'ss-ftu-steps');
+    for (var i = 0; i < steps.length; i++) {
+      var st = steps[i] || {};
+      var li = makeEl('li', 'ss-ftu-step ss-min-0');
+      var num = makeEl('span', 'ss-ftu-num', String(i + 1));
+      num.setAttribute('aria-hidden', 'true');
+      li.appendChild(num);
+      var txt = makeEl('div', 'ss-ftu-step-body ss-min-0');
+      txt.appendChild(makeEl('h3', 'ss-ftu-step-title ss-wrap-anywhere', st.title || ('Step ' + (i + 1))));
+      if (st.desc) {
+        txt.appendChild(makeEl('p', 'ss-ftu-step-desc ss-wrap-anywhere', st.desc));
+      }
+      li.appendChild(txt);
+      list.appendChild(li);
+    }
+    card.appendChild(list);
+
+    if (cfg.ctaLabel) {
+      var actions = makeEl('div', 'ss-ftu-actions');
+      if (cfg.ctaHref) {
+        var link = makeEl('a', 'ss-ftu-cta', cfg.ctaLabel);
+        link.href = cfg.ctaHref;
+        actions.appendChild(link);
+      } else {
+        var btn = makeEl('button', 'ss-ftu-cta', cfg.ctaLabel);
+        btn.type = 'button';
+        if (typeof cfg.onCta === 'function') {
+          btn.addEventListener('click', function () {
+            cfg.onCta();
+          });
+        }
+        actions.appendChild(btn);
+      }
+      card.appendChild(actions);
+    }
+
+    container.appendChild(card);
+    return card;
+  }
+
+  global.SSUI = {
+    setBusy: setBusy,
+    setProgress: setProgress,
+    setIndeterminate: setIndeterminate,
+    showAlert: showAlert,
+    clearAlert: clearAlert,
+    renderFtu: renderFtu
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+`

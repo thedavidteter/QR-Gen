@@ -7,6 +7,23 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0d10" />
   <title>QR Studio — Free QR Codes with Logos, Colors &amp; Dynamic Links</title>
   <meta name="description" content="Free community QR code designer with custom logos, colors, gradients, rounded and dot shapes, print sheets, and optional editable dynamic shortlinks." />
+  <link rel="canonical" href="https://qr.setandsignal.com/about" />
+  <meta name="robots" content="index,follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="QR Studio" />
+  <meta property="og:title" content="QR Studio — Free QR Codes with Logos, Colors &amp; Dynamic Links" />
+  <meta property="og:description" content="Free community QR code designer with custom logos, colors, gradients, print sheets, and optional editable dynamic shortlinks." />
+  <meta property="og:url" content="https://qr.setandsignal.com/about" />
+  <meta property="og:image" content="https://qr.setandsignal.com/og-card.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="QR Studio — Free QR Codes with Logos, Colors &amp; Dynamic Links" />
+  <meta name="twitter:description" content="Free community QR code designer with custom logos, colors, gradients, print sheets, and optional editable dynamic shortlinks." />
+  <meta name="twitter:image" content="https://qr.setandsignal.com/og-card.png" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"QR Studio","description":"Free community QR code designer with custom logos, colors, print sheets, and optional editable dynamic shortlinks.","url":"https://qr.setandsignal.com/","applicationCategory":"UtilitiesApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Set & Signal","url":"https://setandsignal.com"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Are static QR codes really free forever?","acceptedAnswer":{"@type":"Answer","text":"Yes. Static QR codes are generated directly in your browser with no account, no watermarks, and no expiration."}},{"@type":"Question","name":"Can I update a QR destination after printing?","acceptedAnswer":{"@type":"Answer","text":"Yes. Sign in for free dynamic links (/q/code) so you can redirect printed flyers and signs anytime."}}]}</script>
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <style>
     :root {
@@ -42,15 +59,31 @@
     html, body {
       margin: 0;
       padding: 0;
+      max-width: 100%;
+      overflow-x: hidden;
+      overflow-x: clip;
       background: var(--paper);
       color: var(--ink);
       font-family: var(--sans);
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
     }
+    main, section, article, header, footer, aside, nav, .card, [class*="card"], [class*="panel"] {
+      min-width: 0;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6, p, li, td, th, dd, dt, label, summary, figcaption, blockquote {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      min-width: 0;
+      max-width: 100%;
+    }
+    pre { max-width: 100%; overflow-x: auto; }
+    code { overflow-wrap: anywhere; max-width: 100%; }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .wrap { max-width: 1000px; margin: 0 auto; padding: 0 22px; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 0 22px; min-width: 0; }
+    .card, .sheet-callout { min-width: 0; overflow-wrap: anywhere; }
     header { background: var(--sheet); border-bottom: 1px solid var(--rule); }
     .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 22px; flex-wrap: wrap; }
     .brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 700; font-size: 16px; color: var(--ink); }
@@ -108,9 +141,11 @@
         <span>QR Studio</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
+        <a href="#icp">Who it's for</a>
         <a href="#features">Designer</a>
         <a href="#dynamic">Dynamic Links</a>
         <a href="/pricing">Pricing</a>
+        <a href="/help">Help</a>
         <a class="btn btn-primary btn-sm" href="/">Open Designer</a>
       </nav>
     </div>
@@ -131,6 +166,28 @@
           <a class="btn" href="/pricing">See What&rsquo;s Free</a>
         </div>
       </div>
+
+      <section id="icp">
+        <h2>Built for community organizers, venues, and small businesses</h2>
+        <p class="sub">Design clean, branded QR codes in seconds without paywalls or expiring trials.</p>
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-kicker">01</div>
+            <h3>Who it's for</h3>
+            <p>Event organizers, restaurants, small businesses, community groups, educators, and creatives who need reliable, brand-matched QR codes and print sheets.</p>
+          </article>
+          <article class="card">
+            <div class="card-kicker">02</div>
+            <h3>What it solves / replaces</h3>
+            <p>Replaces bait-and-switch QR generators that expire codes after 14 days, slap on ugly watermarks, or lock logos and vector SVG downloads behind monthly fees.</p>
+          </article>
+          <article class="card">
+            <div class="card-kicker">03</div>
+            <h3>Your first 3 minutes (happy path)</h3>
+            <p>1. Open <a href="/">QR Studio</a> and paste your link or Wi-Fi details. 2. Pick colors, module shape, and an optional center logo. 3. Download SVG/PNG or print 1-up, 8-up, or batch label sheets.</p>
+          </article>
+        </div>
+      </section>
 
       <section id="features">
         <h2>Everything you need to print codes that actually scan</h2>
@@ -198,6 +255,8 @@
       <span class="footer-links">
         <a href="/">Designer</a>
         <a href="/pricing">Pricing</a>
+        <a href="/help">Help &amp; Quickstart</a>
+        <a href="mailto:hello@setandsignal.com">hello@setandsignal.com</a>
         <a href="https://setandsignal.com/apps">More tools</a>
       </span>
     </div>

@@ -8,6 +8,23 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0d10">
   <title>QR Studio — Free QR Code Designer, Logos &amp; Dynamic Shortlinks</title>
   <meta name="description" content="Free community QR code designer with custom logos, brand colors, gradients, rounded and dot shapes, print sheets, and optional editable dynamic shortlinks.">
+  <link rel="canonical" href="https://qr.setandsignal.com/">
+  <meta name="robots" content="index,follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="QR Studio">
+  <meta property="og:title" content="QR Studio — Free QR Code Designer, Logos &amp; Dynamic Shortlinks">
+  <meta property="og:description" content="Free community QR code designer with custom logos, brand colors, gradients, rounded and dot shapes, print sheets, and optional editable dynamic shortlinks.">
+  <meta property="og:url" content="https://qr.setandsignal.com/">
+  <meta property="og:image" content="https://qr.setandsignal.com/og-card.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="QR Studio — Free QR Code Designer, Logos &amp; Dynamic Shortlinks">
+  <meta name="twitter:description" content="Free community QR code designer with custom logos, brand colors, gradients, rounded and dot shapes, print sheets, and optional editable dynamic shortlinks.">
+  <meta name="twitter:image" content="https://qr.setandsignal.com/og-card.png">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"QR Studio","description":"Free community QR code designer with custom logos, colors, print sheets, and optional editable dynamic shortlinks.","url":"https://qr.setandsignal.com/","applicationCategory":"UtilitiesApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Set & Signal","url":"https://setandsignal.com"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Are static QR codes really free forever?","acceptedAnswer":{"@type":"Answer","text":"Yes. Static QR codes are generated in your browser with no account, no watermarks, and no expiration."}},{"@type":"Question","name":"How do batch print sheets work?","acceptedAnswer":{"@type":"Answer","text":"Add zones or racks, pick label count, and generate print-ready QR sheets with live progress tracking."}}]}</script>
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="qr.css">
 </head>
@@ -38,6 +55,7 @@
       <nav class="nav-links" aria-label="Primary">
         <a href="/about">How it works</a>
         <a href="/pricing">Pricing</a>
+        <a href="/help">Help</a>
         <span id="authSlot">
           <a href="/auth/hub?next=/" class="btn-primary btn-sm" id="signInBtn">Free Dynamic Links</a>
         </span>
@@ -55,6 +73,16 @@
 
   <main class="wrap page-main">
     <div id="globalNotice" class="notice-bar no-print" role="status" aria-live="polite" hidden></div>
+    <div id="sessionAlertBox" style="margin-bottom:14px;"></div>
+    <div id="sessionLoadingWrap" class="ss-progress-wrap" style="margin-bottom:14px;" hidden>
+      <div class="ss-progress-header">
+        <span class="ss-progress-label-text ss-truncate">Checking QR Studio workspace…</span>
+        <span class="ss-progress-value">Loading...</span>
+      </div>
+      <div class="ss-progress" role="progressbar" aria-label="Checking QR Studio workspace" aria-valuemin="0" aria-valuemax="100" data-indeterminate="true">
+        <div class="ss-progress-fill"></div>
+      </div>
+    </div>
 
     <!-- TAB 1: DESIGN QR CODE -->
     <section class="tab-panel active no-print" id="tab-create" role="tabpanel">
@@ -537,6 +565,15 @@
             <button type="button" class="btn-secondary" id="printSheetsBtn">Print Sheets</button>
             <button type="button" class="btn-text" id="clearSheetsBtn">Clear</button>
           </div>
+          <div id="batchProgressWrap" class="ss-progress-wrap" style="margin-top:12px;" hidden>
+            <div class="ss-progress-header">
+              <span class="ss-progress-label-text ss-truncate">Generating printable QR labels…</span>
+              <span class="ss-progress-value" id="batchProgressValue">0% (0/0)</span>
+            </div>
+            <div id="batchProgressBar" class="ss-progress" role="progressbar" aria-label="Generating printable QR labels" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="ss-progress-fill"></div>
+            </div>
+          </div>
           <p class="status-note" id="batchStatus" role="status" aria-live="polite"></p>
         </form>
 
@@ -586,6 +623,19 @@
         <p class="hint">Create a free account to redirect printed QR codes anytime, split QR scans from shared shortlink clicks, filter bots automatically, and export CSV reports.</p>
         <a href="/auth/hub?next=/" class="btn-primary">Sign in / Create Free Account</a>
       </div>
+
+      <div id="analyticsAlertBox" style="margin-bottom:14px;"></div>
+      <div id="analyticsLoadingWrap" class="ss-progress-wrap" style="margin-bottom:14px;" hidden>
+        <div class="ss-progress-header">
+          <span class="ss-progress-label-text ss-truncate">Loading links &amp; scan analytics…</span>
+          <span class="ss-progress-value">Loading...</span>
+        </div>
+        <div class="ss-progress" role="progressbar" aria-label="Loading links and scan analytics" aria-valuemin="0" aria-valuemax="100" data-indeterminate="true">
+          <div class="ss-progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="analyticsFtuWrap" style="margin:16px 0;" hidden></div>
 
       <div id="analyticsWorkspace" hidden>
         <div class="toolbar" style="justify-content:space-between;">
@@ -706,7 +756,9 @@
 
           <div style="margin-top:18px;">
             <h4 style="margin:0 0 8px;">Recent Scans (last 50)</h4>
-            <div class="table-wrap">
+            <div id="scanHistoryFtuWrap" style="margin:16px 0;" hidden></div>
+
+        <div class="table-wrap">
               <table class="data-table compact">
                 <thead>
                   <tr>
@@ -831,6 +883,8 @@
       <span class="footer-links">
         <a href="/about">How it works</a>
         <a href="/pricing">Pricing</a>
+        <a href="/help">Help &amp; Quickstart</a>
+        <a href="mailto:hello@setandsignal.com">hello@setandsignal.com</a>
         <a href="https://setandsignal.com/apps">More tools</a>
       </span>
     </div>
@@ -838,6 +892,7 @@
 
   <script src="qrcode-generator.js"></script>
   <script src="qr-engine.js"></script>
+  <script src="ss-ui.js"></script>
   <script src="app.js"></script>
 </body>
 

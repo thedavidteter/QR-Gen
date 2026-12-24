@@ -1,4 +1,4 @@
-export const PLATFORM_CORE_VERSION = '0.6.0'
+export const PLATFORM_CORE_VERSION = '0.7.0'
 
 export * from './accounts/index.ts'
 export * from './org/org.ts'
@@ -11,3 +11,6 @@ export * from './access/access-codes.ts'
 export * from './oauth/oauth-server.ts'
 export * from './vault/vault.ts'
 export * from './checkout/index.ts'
+export * from './seo/index.ts'
+export * from './help/index.ts'
+export * from './ui/index.ts'

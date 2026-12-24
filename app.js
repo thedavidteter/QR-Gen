@@ -259,9 +259,14 @@
       loadHubEvents();
       if (state.user?.isOperator && state.hubTab === 'reflinks') loadHubReflinks();
     }
-    if (name === 'analytics' && state.authenticated) {
-      loadAnalyticsOverview();
-      loadLinks();
+    if (name === 'analytics') {
+      if (state.authenticated) {
+        loadAnalyticsOverview();
+        loadLinks();
+      } else {
+        renderAnalyticsFtu();
+        loadSession();
+      }
     }
   }
 
@@ -361,6 +366,29 @@
   });
 
   // ---- Auth ----
+  function renderAnalyticsFtu() {
+    const ftuWrap = $('analyticsFtuWrap');
+    if (!ftuWrap) return;
+    ftuWrap.hidden = false;
+    if (window.SSUI) {
+      window.SSUI.renderFtu(ftuWrap, {
+        eyebrow: 'First dynamic link',
+        title: 'Create your first tracked QR link in 3 steps',
+        subtitle: 'Editable shortlinks let you change the destination after printing and separate QR scans from shared clicks.',
+        steps: [
+          { title: 'Pick Dynamic Link mode', desc: 'Open Design QR Code and switch the mode toggle to Dynamic Link.' },
+          { title: 'Set destination & branding', desc: 'Paste your target URL and style colors, shapes, or center logo.' },
+          { title: 'Save & download', desc: 'Mint /q/code and track bot-filtered scans right here.' },
+        ],
+        ctaLabel: 'Create first dynamic link',
+        onCta: () => {
+          switchTab('create');
+          setCreateMode('dynamic');
+        },
+      });
+    }
+  }
+
   async function loadSession() {
     const params = new URLSearchParams(window.location.search);
     const signinErr = params.get('signin');
@@ -369,13 +397,68 @@
       window.history.replaceState({}, '', window.location.pathname);
     }
 
+    const sessionLoadingWrap = $('sessionLoadingWrap');
+    const sessionAlertBox = $('sessionAlertBox');
+    const analyticsLoadingWrap = $('analyticsLoadingWrap');
+    const analyticsAlertBox = $('analyticsAlertBox');
+    const analyticsPanel = $('tab-analytics');
+
+    if (window.SSUI) {
+      if (sessionAlertBox) window.SSUI.clearAlert(sessionAlertBox);
+      if (analyticsAlertBox) window.SSUI.clearAlert(analyticsAlertBox);
+    }
+    if (sessionLoadingWrap) {
+      sessionLoadingWrap.hidden = false;
+      if (window.SSUI) {
+        window.SSUI.setBusy(sessionLoadingWrap, true);
+        window.SSUI.setIndeterminate(sessionLoadingWrap, true, 'Checking QR Studio workspace…');
+      }
+    }
+    if (state.activeTab === 'analytics' && analyticsLoadingWrap) {
+      analyticsLoadingWrap.hidden = false;
+      if (analyticsPanel) analyticsPanel.setAttribute('aria-busy', 'true');
+      if (window.SSUI) window.SSUI.setIndeterminate(analyticsLoadingWrap, true, 'Checking links & scan workspace…');
+    }
+
     try {
       const data = await apiFetch('/api/me');
       state.authenticated = Boolean(data.authenticated && data.user);
       state.user = data.user || null;
-    } catch {
+      if (window.SSUI) {
+        if (sessionAlertBox) window.SSUI.clearAlert(sessionAlertBox);
+        if (analyticsAlertBox) window.SSUI.clearAlert(analyticsAlertBox);
+      }
+    } catch (err) {
       state.authenticated = false;
       state.user = null;
+      const msg = (err && err.message) || 'Could not reach QR Studio API. Offline static QR designer still works.';
+      if (window.SSUI && sessionAlertBox) {
+        window.SSUI.showAlert(sessionAlertBox, {
+          title: 'Workspace sync unavailable',
+          message: msg,
+          onRetry: loadSession,
+          helpHref: '/help',
+          supportEmail: 'hello@setandsignal.com',
+        });
+      }
+      if (state.activeTab === 'analytics' && window.SSUI && analyticsAlertBox) {
+        window.SSUI.showAlert(analyticsAlertBox, {
+          title: 'Could not check your links workspace',
+          message: msg,
+          onRetry: loadSession,
+          helpHref: '/help',
+          supportEmail: 'hello@setandsignal.com',
+        });
+      }
+    } finally {
+      if (sessionLoadingWrap) {
+        if (window.SSUI) window.SSUI.setBusy(sessionLoadingWrap, false);
+        sessionLoadingWrap.hidden = true;
+      }
+      if (state.activeTab === 'analytics' && !state.authenticated && analyticsLoadingWrap) {
+        if (analyticsPanel) analyticsPanel.removeAttribute('aria-busy');
+        analyticsLoadingWrap.hidden = true;
+      }
     }
     renderAuthState();
   }
@@ -417,6 +500,12 @@
 
     if (state.authenticated) {
       loadHubEvents();
+      if (state.activeTab === 'analytics') {
+        loadAnalyticsOverview();
+        loadLinks();
+      }
+    } else if (state.activeTab === 'analytics') {
+      renderAnalyticsFtu();
     }
     updateCreatePreview();
   }
@@ -941,8 +1030,16 @@
 
   async function loadAnalyticsOverview() {
     if (!state.authenticated) return;
+    const loadingWrap = $('analyticsLoadingWrap');
+    const alertBox = $('analyticsAlertBox');
+    if (loadingWrap) {
+      loadingWrap.hidden = false;
+      if (window.SSUI) window.SSUI.setIndeterminate(loadingWrap, true, 'Loading scan analytics…');
+    }
+    $('tab-analytics').setAttribute('aria-busy', 'true');
     try {
       const data = await apiFetch(`/api/analytics/overview?days=${state.analyticsDays}`);
+      if (window.SSUI && alertBox) window.SSUI.clearAlert(alertBox);
       const s = data.summary || {};
       $('kpiActiveLinks').textContent = String(s.activeLinks || 0);
       $('kpiTotalLinks').textContent = `${s.totalLinks || 0} total`;
@@ -957,37 +1054,75 @@
       renderSvgTrendChart($('overviewChart'), data.dailySeries || []);
     } catch (err) {
       showNotice(err.message);
+      if (window.SSUI && alertBox) {
+        window.SSUI.showAlert(alertBox, {
+          title: 'Could not load scan analytics',
+          message: err.message || 'Network error loading analytics.',
+          onRetry: () => {
+            loadAnalyticsOverview();
+            loadLinks();
+          },
+          helpHref: '/help',
+          supportEmail: 'hello@setandsignal.com',
+        });
+      }
+    } finally {
+      $('tab-analytics').removeAttribute('aria-busy');
+      if (loadingWrap) loadingWrap.hidden = true;
     }
   }
 
   async function loadLinks() {
     if (!state.authenticated) return;
+    const loadingWrap = $('analyticsLoadingWrap');
+    const alertBox = $('analyticsAlertBox');
+    if (loadingWrap) {
+      loadingWrap.hidden = false;
+      if (window.SSUI) window.SSUI.setIndeterminate(loadingWrap, true, 'Loading saved links…');
+    }
+    $('tab-analytics').setAttribute('aria-busy', 'true');
     const q = encodeURIComponent($('linksSearch').value.trim());
     const src = encodeURIComponent($('linksSourceFilter').value);
     try {
       const data = await apiFetch(`/api/links?q=${q}&source_kind=${src}&limit=150`);
+      if (window.SSUI && alertBox) window.SSUI.clearAlert(alertBox);
       state.links = data.links || [];
       renderLinksTable();
     } catch (err) {
       showNotice(err.message);
+      if (window.SSUI && alertBox) {
+        window.SSUI.showAlert(alertBox, {
+          title: 'Could not load your dynamic links',
+          message: err.message || 'Network error loading links.',
+          onRetry: loadLinks,
+          helpHref: '/help',
+          supportEmail: 'hello@setandsignal.com',
+        });
+      }
+    } finally {
+      $('tab-analytics').removeAttribute('aria-busy');
+      if (loadingWrap) loadingWrap.hidden = true;
     }
   }
 
   function renderLinksTable() {
     const tbody = $('linksTableBody');
+    const ftuWrap = $('analyticsFtuWrap');
     tbody.innerHTML = '';
     if (!state.links.length) {
+      renderAnalyticsFtu();
       const tr = el('tr');
       const td = el('td', { colspan: '7', style: 'text-align:center;color:#575b60;padding:24px;' }, 'No links yet — switch to Dynamic Link in Design QR Code to save your first tracked link.');
       tr.appendChild(td);
       tbody.appendChild(tr);
       return;
     }
+    if (ftuWrap) ftuWrap.hidden = true;
 
     state.links.forEach((link) => {
       const tr = el('tr');
-      const nameTd = el('td');
-      nameTd.appendChild(el('strong', null, link.title));
+      const nameTd = el('td', { className: 'ss-wrap-anywhere' });
+      nameTd.appendChild(el('strong', { className: 'ss-wrap-anywhere' }, link.title));
       nameTd.appendChild(el('div', { className: 'mono-sm' }, `/r/${link.code}`));
       tr.appendChild(nameTd);
 
@@ -1287,8 +1422,9 @@
     updateBatchPreview();
   });
 
-  function renderPrintableLinksSheet(items, headingFallback) {
+  async function renderPrintableLinksSheet(items, headingFallback) {
     const container = $('qrCodes');
+    const progWrap = $('batchProgressWrap');
     container.innerHTML = '';
     applyDensityClass();
     const size = qrPixelSize();
@@ -1301,27 +1437,44 @@
       groups.get(key).push(item);
     });
 
+    const total = items.length || 1;
+    let done = 0;
+    if (progWrap) {
+      progWrap.hidden = false;
+      if (window.SSUI) window.SSUI.setProgress(progWrap, 0, total, 'Generating printable QR labels…');
+    }
+
     let sheets = 0;
-    groups.forEach((groupItems, groupName) => {
+    for (const [groupName, groupItems] of groups.entries()) {
       sheets += 1;
       const section = el('section', { className: 'location-container' });
       const head = el('div', { className: 'location-header' });
-      head.appendChild(el('span', { className: 'location-header-title' }, groupName));
+      head.appendChild(el('span', { className: 'location-header-title ss-wrap-anywhere' }, groupName));
       head.appendChild(el('span', { className: 'location-header-sub' }, `${groupItems.length} QR card${groupItems.length === 1 ? '' : 's'}`));
       section.appendChild(head);
 
-      groupItems.forEach((item) => {
+      for (const item of groupItems) {
         const card = el('div', { className: 'qrCode' });
         const qrHolder = el('div');
         renderSvgInto(qrHolder, item.qrUrl || item.payload, style, size);
         card.appendChild(qrHolder);
-        card.appendChild(el('p', { className: 'qr-label-main' }, item.title || item.label));
-        card.appendChild(el('p', { className: 'qr-label-sub' }, item.code ? `/q/${item.code}` : item.sub || ''));
+        card.appendChild(el('p', { className: 'qr-label-main ss-wrap-anywhere' }, item.title || item.label));
+        card.appendChild(el('p', { className: 'qr-label-sub ss-wrap-anywhere' }, item.code ? `/q/${item.code}` : item.sub || ''));
         section.appendChild(card);
-      });
+
+        done += 1;
+        if (progWrap && window.SSUI && (done % 4 === 0 || done === total)) {
+          window.SSUI.setProgress(progWrap, done, total, `Generating printable QR labels (${done}/${total})…`);
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
 
       container.appendChild(section);
-    });
+    }
+
+    if (progWrap && window.SSUI) {
+      window.SSUI.setProgress(progWrap, items.length, total, `Generated ${items.length} printable labels`);
+    }
 
     $('outputSummary').textContent = `Ready to print: ${items.length} label${items.length === 1 ? '' : 's'} across ${sheets} sheet${sheets === 1 ? '' : 's'}.`;
     $('outputBar').hidden = false;
@@ -1339,8 +1492,15 @@
 
     if (state.batchMode === 'tracked' && state.authenticated) {
       const btn = $('batchSubmitBtn');
+      const total = areas.length * count;
       btn.disabled = true;
-      status.textContent = `Minting ${areas.length * count} tracked dynamic QR links…`;
+      $('batchForm').setAttribute('aria-busy', 'true');
+      const progWrap = $('batchProgressWrap');
+      if (progWrap) {
+        progWrap.hidden = false;
+        if (window.SSUI) window.SSUI.setIndeterminate(progWrap, true, `Minting ${total} tracked dynamic QR links…`);
+      }
+      status.textContent = `Minting ${total} tracked dynamic QR links…`;
       try {
         const res = await apiFetch('/api/links/batch', {
           method: 'POST',
@@ -1354,12 +1514,13 @@
             count,
           }),
         });
-        renderPrintableLinksSheet(res.links, $('batchEventName').value.trim() || 'Tracked Sheet');
+        await renderPrintableLinksSheet(res.links, $('batchEventName').value.trim() || 'Tracked Sheet');
         status.textContent = `Minted ${res.count} tracked QR shortlinks. Scroll down to review or press Print Sheets.`;
         $('outputBar').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (err) {
         status.textContent = err.message;
       } finally {
+        $('batchForm').removeAttribute('aria-busy');
         btn.disabled = false;
       }
       return;
@@ -1378,7 +1539,7 @@
         });
       }
     });
-    renderPrintableLinksSheet(items, batchName);
+    await renderPrintableLinksSheet(items, batchName);
     status.textContent = `Generated ${items.length} printable labels.`;
     $('outputBar').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
@@ -1395,6 +1556,8 @@
   $('clearSheetsBtn').addEventListener('click', () => {
     $('qrCodes').innerHTML = '';
     $('outputBar').hidden = true;
+    const progWrap = $('batchProgressWrap');
+    if (progWrap) progWrap.hidden = true;
     $('batchStatus').textContent = 'Sheets cleared.';
   });
 

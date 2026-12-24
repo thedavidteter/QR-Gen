@@ -2,7 +2,9 @@
 
 Dynamic QR code, shortlink (`/r/:code`, `/q/:code`), Set & Signal event/reflink sync, batch print sheet, and scan analytics studio.
 
-- **Live:** https://qr.setandsignal.com (`/about` for overview)
+- **Live:** https://qr.setandsignal.com (`/`, `/about`, `/pricing`, `/help`, `/robots.txt`, `/sitemap.xml`, `/og-card.png`)
+- **Branding:** Community-first ("Provided free to the community by Set & Signal")
+- **Ecosystem connections:** Optionally connects via **Set & Signal Hub** (free dynamic shortlinks & analytics), **OpenTix** (event ticket signage), **Partners** (`ss_reflinks` promoter QR sync), and **OpenStudio** (posters + QR kits).
 - **Status:** Free Founding Preview (`FREE_PREVIEW_MODE=true`)
 - **Storage:** Cloudflare D1 (`qr-gen-db`), read-only Hub D1 (`setandsignal_db`), KV (`qr-gen-links`), Service Binding (`SETANDSIGNAL`)
 - **Docs:** [ROADMAP.md](ROADMAP.md) · [Deploy](docs/DEPLOYMENT.md)
