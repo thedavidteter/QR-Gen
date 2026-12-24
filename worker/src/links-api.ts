@@ -25,6 +25,7 @@ import {
 } from './security.ts';
 import { resolveApiActor } from './auth.ts';
 import { fetchHubEvents, fetchHubReflinks } from './hub-sync.ts';
+import { normalizeOrgSlug } from './platform-core/org/org-link.ts';
 import { deleteLinkCache, warmLinkCache } from './redirect.ts';
 
 const VALID_ENTITY_TYPES = new Set<QrEntityType>([
@@ -134,7 +135,12 @@ async function getLinkWithAccess(
     .bind(idOrCode, idOrCode)
     .first<QrLink>();
   if (!row) return { ok: false, status: 404, error: 'not_found' };
-  if (!actor.isOperator && row.owner_id !== actor.id) {
+  if (actor.isOperator) return { ok: true, link: row };
+  if (actor.orgSlug && actor.orgSlug !== 'default') {
+    if (row.org_slug === actor.orgSlug) return { ok: true, link: row };
+    return { ok: false, status: 403, error: 'forbidden' };
+  }
+  if (row.owner_id !== actor.id || (row.org_slug && row.org_slug !== 'default')) {
     return { ok: false, status: 403, error: 'forbidden' };
   }
   return { ok: true, link: row };
@@ -281,8 +287,16 @@ export async function handleLinksAndHubApi(
     const dayKeys = buildDayKeys(days);
     const sinceDay = dayKeys[0];
 
-    const scopeWhere = actor.isOperator ? '1=1' : 'l.owner_id = ?';
-    const scopeParams = actor.isOperator ? [] : [actor.id];
+    const scopeWhere = actor.isOperator
+      ? '1=1'
+      : actor.orgSlug && actor.orgSlug !== 'default'
+        ? 'l.org_slug = ?'
+        : "l.owner_id = ? AND (l.org_slug = 'default' OR l.org_slug = '')";
+    const scopeParams = actor.isOperator
+      ? []
+      : actor.orgSlug && actor.orgSlug !== 'default'
+        ? [actor.orgSlug]
+        : [actor.id];
 
     const [totalsRow, dailyRows, uniqueRow, topLinksRows, topEventsRows, devicesRows, osRows, countriesRows, refRows] =
       await Promise.all([
@@ -596,6 +610,9 @@ export async function handleLinksAndHubApi(
     if (method !== 'POST') {
       return jsonResponse({ error: 'method_not_allowed' }, 405, method, NO_STORE);
     }
+    if (!actor.isOrgAdmin) {
+      return jsonResponse({ error: 'forbidden' }, 403, method, NO_STORE);
+    }
     const body = await readJsonBody(request);
     if (!body) {
       return jsonResponse({ error: 'Invalid JSON body.' }, 400, method, NO_STORE);
@@ -758,8 +775,26 @@ export async function handleLinksAndHubApi(
       const clauses: string[] = [];
       const params: unknown[] = [];
 
-      if (!actor.isOperator || onlyMine) {
-        clauses.push('owner_id = ?');
+      if (actor.isOperator) {
+        if (onlyMine) {
+          clauses.push('owner_id = ?');
+          params.push(actor.id);
+        } else {
+          const filterOrg = normalizeOrgSlug(url.searchParams.get('orgSlug') ?? url.searchParams.get('org_slug'));
+          if (filterOrg) {
+            clauses.push('org_slug = ?');
+            params.push(filterOrg);
+          }
+        }
+      } else if (actor.orgSlug && actor.orgSlug !== 'default') {
+        clauses.push('org_slug = ?');
+        params.push(actor.orgSlug);
+        if (onlyMine) {
+          clauses.push('owner_id = ?');
+          params.push(actor.id);
+        }
+      } else {
+        clauses.push("owner_id = ? AND (org_slug = 'default' OR org_slug = '')");
         params.push(actor.id);
       }
       if (sourceKind) {
@@ -795,6 +830,9 @@ export async function handleLinksAndHubApi(
     }
 
     if (method === 'POST') {
+      if (!actor.isOrgAdmin) {
+        return jsonResponse({ error: 'forbidden' }, 403, method, NO_STORE);
+      }
       const body = await readJsonBody(request);
       if (!body) {
         return jsonResponse({ error: 'Invalid JSON body.' }, 400, method, NO_STORE);
@@ -846,11 +884,24 @@ export async function handleLinksAndHubApi(
         cleanOptionalText(body.eventName ?? body.event_name, 140) ||
         new URL(destCheck.url).hostname;
 
+      const rawRequestedOrg = body.orgSlug ?? body.org_slug;
+      let linkOrgSlug = actor.orgSlug;
+      if (rawRequestedOrg !== undefined && rawRequestedOrg !== null && String(rawRequestedOrg).trim() !== '') {
+        const normalizedReqOrg = normalizeOrgSlug(rawRequestedOrg);
+        if (!normalizedReqOrg) {
+          return jsonResponse({ error: 'Invalid orgSlug.' }, 400, method, NO_STORE);
+        }
+        if (!actor.isOperator && normalizedReqOrg !== actor.orgSlug) {
+          return jsonResponse({ error: 'forbidden' }, 403, method, NO_STORE);
+        }
+        linkOrgSlug = normalizedReqOrg;
+      }
+
       const row: QrLink = {
         id,
         code,
         owner_id: actor.id,
-        org_slug: cleanOptionalText(body.orgSlug ?? body.org_slug, 64) || actor.orgSlug,
+        org_slug: linkOrgSlug,
         title,
         destination_url: destCheck.url,
         source_kind: sourceKind,
@@ -1124,7 +1175,13 @@ export async function handleLinksAndHubApi(
       );
     }
 
-    if (method === 'PATCH') {
+    if (method === 'PATCH' || method === 'PUT' || method === 'DELETE') {
+      if (!actor.isOrgAdmin) {
+        return jsonResponse({ error: 'forbidden' }, 403, method, NO_STORE);
+      }
+    }
+
+    if (method === 'PATCH' || method === 'PUT') {
       const body = await readJsonBody(request);
       if (!body) {
         return jsonResponse({ error: 'Invalid JSON body.' }, 400, method, NO_STORE);

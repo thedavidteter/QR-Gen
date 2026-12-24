@@ -78,6 +78,7 @@ export default {
             contract: '/api/contract',
             platformSummary: '/_platform/summary',
             platformOrgs: '/_platform/orgs',
+            icon: '/icon.svg',
             about: '/about',
             shortlink: '/r/:code',
             qrRedirect: '/q/:code',
@@ -142,7 +143,7 @@ export default {
 
       const sinceDay = new Date(Date.now() - 29 * 86400 * 1000).toISOString().slice(0, 10);
       const [accRow, linkRow, scanRow] = await Promise.all([
-        env.DB.prepare('SELECT COUNT(*) AS cnt FROM qr_accounts').first<{ cnt: number }>(),
+        env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN org_slug != 'default' AND org_slug != '' THEN org_slug ELSE id END) AS cnt FROM qr_accounts").first<{ cnt: number }>(),
         env.DB.prepare(
           'SELECT COUNT(*) AS total, SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END) AS active, COALESCE(SUM(human_scans), 0) AS human_scans FROM qr_links',
         ).first<{ total: number; active: number; human_scans: number }>(),
@@ -194,16 +195,24 @@ export default {
       const rows = await env.DB
         .prepare(
           `SELECT a.id, a.email, a.name, a.role, a.org_slug, a.last_login_at, a.created_at,
-                  COUNT(l.id) AS links_count,
+                  COUNT(DISTINCT l.id) AS links_count,
                   COALESCE(SUM(l.human_scans), 0) AS human_scans
            FROM qr_accounts a
-           LEFT JOIN qr_links l ON l.owner_id = a.id
+           LEFT JOIN qr_links l ON (
+             (a.org_slug != 'default' AND a.org_slug != '' AND l.org_slug = a.org_slug)
+             OR ((a.org_slug = 'default' OR a.org_slug = '') AND l.owner_id = a.id)
+           )
            GROUP BY a.id
            ORDER BY a.created_at DESC
            LIMIT 200`,
         )
         .all<Record<string, unknown>>();
-      return jsonResponse({ app: 'qr-gen', orgs: rows.results ?? [] }, 200, method, {
+      const orgs = (rows.results ?? []).map((r) => ({
+        ...r,
+        slug: r.org_slug,
+        hubRoomSlug: r.org_slug && r.org_slug !== 'default' ? r.org_slug : null,
+      }));
+      return jsonResponse({ app: 'qr-gen', orgs }, 200, method, {
         'cache-control': 'no-store',
       });
     }

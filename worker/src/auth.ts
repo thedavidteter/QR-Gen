@@ -3,6 +3,8 @@
  * for qr-gen (matching platform-core hub.ts / auth.ts protocol).
  */
 import type { Env, QrAccount, SessionUser } from './types.ts';
+import { extractHubIdentity, type HubUser } from './platform-core/accounts/hub.ts';
+import { isAuthorizedHubRole, normalizeOrgSlug } from './platform-core/org/org-link.ts';
 import {
   DEFAULT_HUB_ORIGIN,
   extractBearerToken,
@@ -138,6 +140,20 @@ export function isOperatorRoleOrEmail(env: Env, email: string, role: string | nu
   return r === 'exec' || r === 'admin' || r === 'operator';
 }
 
+export function isPlatformOperator(
+  env: Env,
+  email: string,
+  role: string | null | undefined,
+  orgSlug: string | null | undefined,
+): boolean {
+  if (getOperatorEmailSet(env).has(email.trim().toLowerCase())) return true;
+  const cleanOrg = normalizeOrgSlug(orgSlug);
+  if (!cleanOrg || cleanOrg === 'default' || cleanOrg === 'setandsignal') {
+    return isAuthorizedHubRole(role);
+  }
+  return false;
+}
+
 /**
  * Resolve `PLATFORM_ADMIN_TOKEN` preferring the Cloudflare Secrets Store
  * binding (`PLATFORM_ADMIN_TOKEN_STORE.get()`) with fallback to legacy
@@ -193,16 +209,20 @@ export async function resolveApiActor(request: Request, env: Env): Promise<Sessi
       email: 'platform@setandsignal.com',
       name: 'Set & Signal Platform',
       role: 'operator',
+      hubRole: 'operator',
       orgSlug: 'default',
       isOperator: true,
+      isOrgAdmin: true,
       via: 'bearer',
     };
   }
 
-  // 2. Browser session cookie (`qr_session`)
+  // 2. Browser session cookie (`qr_session`) or Bearer session JWT
   const secret = resolveSigningSecret(env);
   if (!secret) return null;
-  const token = readCookie(request, SESSION_COOKIE_NAME);
+  const cookieToken = readCookie(request, SESSION_COOKIE_NAME);
+  const bearerJwt = extractBearerToken(request);
+  const token = cookieToken || bearerJwt;
   if (!token) return null;
   const payload = await verifySession(secret, token);
   if (!payload) return null;
@@ -212,9 +232,13 @@ export async function resolveApiActor(request: Request, env: Env): Promise<Sessi
   if (!id || !email) return null;
 
   const role = typeof payload.role === 'string' ? payload.role : 'member';
+  const hubRole = typeof payload.hubRole === 'string' && payload.hubRole.trim()
+    ? payload.hubRole.trim().toLowerCase()
+    : role.toLowerCase();
   const name = typeof payload.name === 'string' ? payload.name : email;
-  const orgSlug = typeof payload.orgSlug === 'string' && payload.orgSlug ? payload.orgSlug : 'default';
+  const orgSlug = normalizeOrgSlug(payload.orgSlug) || 'default';
   const hubSub = typeof payload.hubSub === 'string' ? payload.hubSub : undefined;
+  const isOperator = isPlatformOperator(env, email, hubRole, orgSlug);
 
   return {
     id,
@@ -222,9 +246,11 @@ export async function resolveApiActor(request: Request, env: Env): Promise<Sessi
     email,
     name,
     role,
+    hubRole,
     orgSlug,
-    isOperator: isOperatorRoleOrEmail(env, email, role),
-    via: 'cookie',
+    isOperator,
+    isOrgAdmin: isOperator || isAuthorizedHubRole(hubRole),
+    via: cookieToken ? 'cookie' : 'bearer',
   };
 }
 
@@ -348,8 +374,10 @@ export async function handleAuthRoutes(
           email: actor.email,
           name: actor.name,
           role: actor.role,
+          hubRole: actor.hubRole ?? actor.role,
           orgSlug: actor.orgSlug,
           isOperator: actor.isOperator,
+          isOrgAdmin: Boolean(actor.isOrgAdmin ?? actor.isOperator),
         },
       },
       200,
@@ -502,19 +530,16 @@ export async function handleAuthRoutes(
 
     if (!hubUser) return fail('failed');
 
-    const rawEmail = typeof hubUser.email === 'string' ? hubUser.email.trim().toLowerCase() : '';
-    const validEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(rawEmail) && rawEmail.length <= 200;
-    const emailVerified = hubUser.kind === 'email' && hubUser.email_verified !== false && validEmail;
-    if (!emailVerified) return fail('no-email');
+    const identity = extractHubIdentity(hubUser as HubUser);
+    if (!identity.emailVerified || !identity.email) return fail('no-email');
 
-    const rawSub = String(hubUser.sub || hubUser.user_id || hubUser.hub_sub || hubUser.hubUserId || '').trim();
-    const hubSub = rawSub || null;
-    const rawName = typeof hubUser.name === 'string' && hubUser.name.trim() ? hubUser.name.trim() : rawEmail;
-    const rawRole = typeof hubUser.role === 'string' ? hubUser.role.trim().toLowerCase() : 'member';
-    const isOperator = isOperatorRoleOrEmail(env, rawEmail, rawRole);
-    const effectiveRole = isOperator ? 'operator' : rawRole || 'member';
-    const orgSlug =
-      typeof hubUser.site === 'string' && hubUser.site.trim() ? hubUser.site.trim().slice(0, 64) : 'default';
+    const rawEmail = identity.email;
+    const hubSub = identity.hubSub;
+    const rawName = identity.name || rawEmail;
+    const hubRole = (identity.hubRole || 'member').toLowerCase();
+    const orgSlug = identity.orgSlug || identity.hubRoomSlug || 'default';
+    const isOperator = isPlatformOperator(env, rawEmail, hubRole, orgSlug);
+    const effectiveRole = isOperator ? 'operator' : hubRole || 'member';
 
     const account = await upsertQrAccount(env.DB, {
       hubSub,
@@ -530,6 +555,7 @@ export async function handleAuthRoutes(
       email: account.email,
       name: account.name,
       role: account.role,
+      hubRole,
       orgSlug: account.org_slug,
     });
 
