@@ -139,6 +139,26 @@ export function isOperatorRoleOrEmail(env: Env, email: string, role: string | nu
 }
 
 /**
+ * Resolve `PLATFORM_ADMIN_TOKEN` preferring the Cloudflare Secrets Store
+ * binding (`PLATFORM_ADMIN_TOKEN_STORE.get()`) with fallback to legacy
+ * per-Worker `PLATFORM_ADMIN_TOKEN`.
+ */
+export async function resolvePlatformAdminToken(
+  env: Pick<Env, 'PLATFORM_ADMIN_TOKEN' | 'PLATFORM_ADMIN_TOKEN_STORE'>,
+): Promise<string | null> {
+  const store = env.PLATFORM_ADMIN_TOKEN_STORE;
+  if (store && typeof store.get === 'function') {
+    try {
+      const val = nonEmpty(await store.get());
+      if (val) return val;
+    } catch {
+      /* fall back cleanly to per-Worker secret */
+    }
+  }
+  return nonEmpty(env.PLATFORM_ADMIN_TOKEN);
+}
+
+/**
  * Fail-closed Bearer gate for `/_platform/*`.
  * `PLATFORM_ADMIN_TOKEN` takes precedence when set; falls back to `ADMIN_TOKEN`
  * only when `PLATFORM_ADMIN_TOKEN` is unset/blank.
@@ -154,9 +174,20 @@ export function checkPlatformAdminAuth(
   return timingSafeEqualStr(presented, expected);
 }
 
+export async function checkPlatformAdminAuthAsync(
+  request: Request,
+  env: Pick<Env, 'PLATFORM_ADMIN_TOKEN' | 'PLATFORM_ADMIN_TOKEN_STORE' | 'ADMIN_TOKEN'>,
+): Promise<boolean> {
+  const expected = (await resolvePlatformAdminToken(env)) ?? nonEmpty(env.ADMIN_TOKEN);
+  if (!expected) return false;
+  const presented = extractBearerToken(request);
+  if (!presented) return false;
+  return timingSafeEqualStr(presented, expected);
+}
+
 export async function resolveApiActor(request: Request, env: Env): Promise<SessionUser | null> {
-  // 1. Service-to-service / headless Bearer auth (`PLATFORM_ADMIN_TOKEN || ADMIN_TOKEN`)
-  if (checkPlatformAdminAuth(request, env)) {
+  // 1. Service-to-service / headless Bearer auth (`PLATFORM_ADMIN_TOKEN_STORE` / `PLATFORM_ADMIN_TOKEN` || `ADMIN_TOKEN`)
+  if (await checkPlatformAdminAuthAsync(request, env)) {
     return {
       id: 'system:platform',
       email: 'platform@setandsignal.com',

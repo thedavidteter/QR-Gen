@@ -616,3 +616,37 @@ test('Static / and script-free /about remove legacy estate-sale copy and wrangle
   assert.equal(cfg.observability.enabled, true);
   assert.equal(cfg.observability.traces.enabled, true);
 });
+
+test('Secrets Store dual-read authenticates /_platform/summary and /api/links with graceful fallback', async () => {
+  const { env } = makeEnv(
+    {
+      PLATFORM_ADMIN_TOKEN: 'legacy-tok',
+      PLATFORM_ADMIN_TOKEN_STORE: { async get() { return 'store-tok-abc'; } },
+    },
+    { withDb: true, withKv: true },
+  );
+
+  // Store binding takes precedence over legacy token
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer legacy-tok' } }), env)).status,
+    401,
+  );
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer store-tok-abc' } }), env)).status,
+    200,
+  );
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/api/links', { headers: { Authorization: 'Bearer store-tok-abc' } }), env)).status,
+    200,
+  );
+
+  // If store .get() throws, falls back to legacy PLATFORM_ADMIN_TOKEN
+  const fallbackEnv = {
+    ...env,
+    PLATFORM_ADMIN_TOKEN_STORE: { async get() { throw new Error('store hiccup'); } },
+  };
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer legacy-tok' } }), fallbackEnv)).status,
+    200,
+  );
+});

@@ -9,12 +9,12 @@ import {
   jsonResponse,
   nonEmpty,
 } from './security.ts';
-import { checkPlatformAdminAuth, handleAuthRoutes } from './auth.ts';
+import { checkPlatformAdminAuth, checkPlatformAdminAuthAsync, handleAuthRoutes } from './auth.ts';
 import { handleRedirect } from './redirect.ts';
 import { handleLinksAndHubApi } from './links-api.ts';
 
 export type { Env };
-export { checkPlatformAdminAuth };
+export { checkPlatformAdminAuth, checkPlatformAdminAuthAsync };
 
 const CONTRACT_CORS_HEADERS: Record<string, string> = {
   'access-control-allow-origin': '*',
@@ -116,7 +116,7 @@ export default {
           'cache-control': 'no-store',
         });
       }
-      if (!checkPlatformAdminAuth(request, env)) {
+      if (!(await checkPlatformAdminAuthAsync(request, env))) {
         return jsonResponse({ error: 'unauthorized' }, 401, method, {
           'cache-control': 'no-store',
         });
@@ -180,7 +180,7 @@ export default {
           'cache-control': 'no-store',
         });
       }
-      if (!checkPlatformAdminAuth(request, env)) {
+      if (!(await checkPlatformAdminAuthAsync(request, env))) {
         return jsonResponse({ error: 'unauthorized' }, 401, method, {
           'cache-control': 'no-store',
         });

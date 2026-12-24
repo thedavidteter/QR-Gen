@@ -11,6 +11,7 @@ export interface Env {
   SETANDSIGNAL?: Fetcher;
 
   PLATFORM_ADMIN_TOKEN?: string;
+  PLATFORM_ADMIN_TOKEN_STORE?: { get(): Promise<string> };
   ADMIN_TOKEN?: string;
   JWT_SECRET?: string;
 
