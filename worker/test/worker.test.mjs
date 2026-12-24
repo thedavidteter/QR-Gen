@@ -133,6 +133,11 @@ test('GET /_platform/summary accepts PLATFORM_ADMIN_TOKEN or ADMIN_TOKEN fallbac
   assert.equal(body.app, 'qr-gen');
   assert.deepEqual(body.counts, {});
   assert.deepEqual(body.metrics, {});
+  for (const key of ['orgs', 'activeOrgs', 'freeOrgs', 'paidOrgs', 'mrrCents', 'netNewMrrCents30d', 'churnedMrrCents30d', 'grossRevenue30dCents']) {
+    assert.equal(key in body, false);
+    assert.equal(key in body.counts, false);
+    assert.equal(key in body.metrics, false);
+  }
 
   const fallback = makeEnv({ ADMIN_TOKEN: 'fallback-only' });
   assert.equal(
