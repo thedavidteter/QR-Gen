@@ -1,19 +1,12 @@
 (function () {
-  const state = {
-    authenticated: false,
-    user: null,
-    activeTab: 'create',
-    hubTab: 'events',
-    events: [],
-    eventsSource: '',
-    reflinks: [],
-    links: [],
-    analyticsDays: 30,
-    lastCreatedLink: null,
-    activeDetailId: null,
-    batchPreset: 'event',
-    batchMode: 'tracked',
-    rowSeq: 10,
+  const PALETTES = {
+    classic: { label: 'Classic Ink', dark: '#16181a', accent: '#1b4f8c', mix: 0 },
+    cobalt: { label: 'Cobalt', dark: '#123a68', accent: '#2b77c9', mix: 55 },
+    forest: { label: 'Forest', dark: '#164634', accent: '#2c8a66', mix: 55 },
+    espresso: { label: 'Warm Espresso', dark: '#4a2e1f', accent: '#8c5a3c', mix: 55 },
+    ember: { label: 'Signal Ember', dark: '#6d2506', accent: '#d9480f', mix: 55 },
+    berry: { label: 'Berry', dark: '#5e173f', accent: '#a83372', mix: 55 },
+    slate: { label: 'Slate', dark: '#1e293b', accent: '#475569', mix: 45 },
   };
 
   const BATCH_PRESETS = {
@@ -37,22 +30,43 @@
       density: 'large',
       areas: [
         { name: 'Lobby Entrance', code: 'LBY' },
-        { name: 'Merch & Bar', code: 'BAR' },
+        { name: 'Counter & Bar', code: 'BAR' },
       ],
       count: 2,
     },
     inventory: {
       areaGroupTitle: 'Storage Racks or Kits',
       areaAddLabel: '+ Add rack',
-      areaHint: 'Each rack or flight-case group prints on its own sheet ready to laminate.',
+      areaHint: 'Each rack or storage group prints on its own sheet ready to laminate.',
       countLabel: 'Labels per rack',
       density: 'compact',
       areas: [
-        { name: 'Audio Rack A', code: 'AUD' },
-        { name: 'Lighting Cases', code: 'LGT' },
+        { name: 'Supply Rack A', code: 'SUP' },
+        { name: 'Equipment Cases', code: 'EQP' },
       ],
       count: 6,
     },
+  };
+
+  const state = {
+    authenticated: false,
+    user: null,
+    activeTab: 'create',
+    createMode: 'static',
+    payloadType: 'url',
+    logoImageDataUrl: '',
+    lastRender: null,
+    hubTab: 'events',
+    events: [],
+    eventsSource: '',
+    reflinks: [],
+    links: [],
+    analyticsDays: 30,
+    lastCreatedLink: null,
+    activeDetailId: null,
+    batchPreset: 'event',
+    batchMode: 'offline',
+    rowSeq: 10,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -92,86 +106,131 @@
     }
     navigator.clipboard.writeText(text).then(() => {
       const orig = btn.textContent;
-      btn.textContent = 'Copied!';
+      btn.textContent = 'Copied';
       setTimeout(() => {
         btn.textContent = orig;
       }, 1500);
     }).catch(() => showNotice('Copy failed — select and copy manually.'));
   }
 
-  function safeRenderQr(container, text, size, colorDark) {
+  function currentDesignStyle(includeImage) {
+    const mixPct = Number($('qrAccentMix').value) || 0;
+    const scalePct = Number($('qrLogoScale').value) || 28;
+    const logoMode = $('qrLogoMode').value;
+    const style = {
+      colorDark: $('qrColor').value || '#16181a',
+      colorAccent: $('qrAccent').value || '#1b4f8c',
+      accentMix: Math.round(mixPct) / 100,
+      colorLight: $('qrBgColor').value || '#ffffff',
+      transparentBg: $('qrTransparentBg').checked,
+      contrastGuard: $('qrContrastGuard').checked,
+      moduleStyle: $('qrModuleStyle').value || 'rounded',
+      eyeStyle: $('qrEyeStyle').value || 'rounded',
+      eyeAccent: $('qrEyeAccent').checked,
+      logoMode: logoMode === 'image' ? (includeImage ? 'image' : 'none') : logoMode,
+      logoShape: $('qrLogoShape').value || 'diamond',
+      logoScale: Math.round(scalePct) / 100,
+      logoBorder: $('qrLogoBorder').checked,
+      logoText: $('qrLogoText').value.trim().slice(0, 6),
+      headerText: $('qrHeaderText').value.trim().slice(0, 60),
+      caption: $('qrCaption').value.trim().slice(0, 80),
+      subCaption: $('qrSubCaption').value.trim().slice(0, 80),
+    };
+    if (includeImage && logoMode === 'image' && state.logoImageDataUrl) {
+      style.logoImageDataUrl = state.logoImageDataUrl;
+    }
+    return style;
+  }
+
+  function currentPayload() {
+    if (state.createMode === 'dynamic') {
+      if (state.lastCreatedLink?.qrUrl) return state.lastCreatedLink.qrUrl;
+      return $('destUrl').value.trim() || 'https://yourwebsite.com';
+    }
+    if (state.payloadType === 'url') {
+      return $('destUrl').value.trim() || 'https://yourwebsite.com';
+    }
+    return window.QREngine.buildPayload(state.payloadType, {
+      url: $('destUrl').value,
+      ssid: $('wifiSsid').value,
+      encryption: $('wifiEnc').value,
+      password: $('wifiPass').value,
+      hidden: $('wifiHidden').checked,
+      text: $('plainText').value,
+      email: $('emailAddr').value,
+      subject: $('emailSubject').value,
+      body: $('emailBody').value,
+      phone: $('phoneNum').value,
+      smsPhone: $('smsNum').value,
+      smsBody: $('smsBody').value,
+    });
+  }
+
+  function renderSvgInto(container, text, styleOpts, sizePx) {
     container.innerHTML = '';
-    if (typeof QRCode === 'undefined' || !text) return;
-    new QRCode(container, {
-      text,
-      width: size,
-      height: size,
-      colorDark: colorDark || '#16181a',
-      colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.H,
-    });
+    if (!window.QREngine || !text) return null;
+    const res = window.QREngine.renderQrSvg(text, { ...styleOpts, sizePx: sizePx || 512 });
+    if (res && res.ok) {
+      container.innerHTML = res.svg;
+    }
+    return res;
   }
 
-  function downloadQrPng(text, filename, colorDark) {
-    if (typeof QRCode === 'undefined') return;
-    const holder = document.createElement('div');
-    holder.style.position = 'fixed';
-    holder.style.left = '-9999px';
-    document.body.appendChild(holder);
-    new QRCode(holder, {
-      text,
-      width: 512,
-      height: 512,
-      colorDark: colorDark || '#16181a',
-      colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.H,
-      quietZone: 24,
-      quietZoneColor: '#ffffff',
-    });
-    setTimeout(() => {
-      const canvas = holder.querySelector('canvas');
-      if (canvas) {
-        const a = document.createElement('a');
-        a.href = canvas.toDataURL('image/png');
-        a.download = filename;
-        a.click();
-      }
-      holder.remove();
-    }, 60);
+  function triggerDownload(url, filename) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
-  function downloadQrSvg(text, filename, colorDark) {
-    if (typeof QRCode === 'undefined') return;
-    const holder = document.createElement('div');
-    holder.style.position = 'fixed';
-    holder.style.left = '-9999px';
-    document.body.appendChild(holder);
-    new QRCode(holder, {
-      text,
-      width: 512,
-      height: 512,
-      colorDark: colorDark || '#16181a',
-      colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.H,
-      drawer: 'svg',
-      quietZone: 24,
-      quietZoneColor: '#ffffff',
+  function downloadSvgString(svg, filename) {
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    triggerDownload(url, filename);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function downloadPngFromSvg(svg, filename, sizePx) {
+    try {
+      const dataUrl = await window.QREngine.svgToPngDataUrl(svg, sizePx || 1024);
+      triggerDownload(dataUrl, filename);
+    } catch (err) {
+      showNotice(err.message || 'PNG export failed.');
+    }
+  }
+
+  function openPrintCardWindow(sheetOf8) {
+    const payload = currentPayload();
+    if (!payload) {
+      showNotice('Enter a link or content first.');
+      return;
+    }
+    const style = currentDesignStyle(true);
+    const res = window.QREngine.renderQrSvg(payload, { ...style, sizePx: 640 });
+    if (!res.ok) {
+      showNotice('Could not generate print card yet.');
+      return;
+    }
+    const sizeInches = Number($('qrPrintSize').value) || 3;
+    const html = window.QREngine.buildPrintDocumentHtml({
+      title: style.caption || style.headerText || 'QR Studio Print Card',
+      svg: res.svg,
+      headerText: style.headerText,
+      caption: style.caption,
+      subCaption: style.subCaption,
+      sizeInches,
+      sheetOf8: Boolean(sheetOf8),
     });
-    setTimeout(() => {
-      const svg = holder.querySelector('svg');
-      if (svg) {
-        const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      } else {
-        downloadQrPng(text, filename.replace(/\.svg$/, '.png'), colorDark);
-      }
-      holder.remove();
-    }, 60);
+    const win = window.open('', '_blank', 'width=860,height=720');
+    if (!win) {
+      showNotice('Pop-up blocked — allow pop-ups to open the print sheet.');
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
   }
 
   async function apiFetch(path, opts) {
@@ -210,6 +269,97 @@
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
+  // ---- Mode & Content Type ----
+  function setCreateMode(mode) {
+    state.createMode = mode === 'dynamic' ? 'dynamic' : 'static';
+    $('modeStaticBtn').classList.toggle('active', state.createMode === 'static');
+    $('modeDynamicBtn').classList.toggle('active', state.createMode === 'dynamic');
+
+    const isDynamic = state.createMode === 'dynamic';
+    $('staticContentWrap').hidden = isDynamic;
+    $('urlFieldWrap').hidden = !isDynamic && state.payloadType !== 'url';
+    $('dynamicUpsellCallout').hidden = !(isDynamic && !state.authenticated);
+    $('dynamicFieldsWrap').hidden = !(isDynamic && state.authenticated);
+    $('dynamicSaveRow').hidden = !(isDynamic && state.authenticated);
+    $('hubEventPickerWrap').hidden = !(isDynamic && state.authenticated);
+    updateCreatePreview();
+  }
+
+  $('modeStaticBtn').addEventListener('click', () => setCreateMode('static'));
+  $('modeDynamicBtn').addEventListener('click', () => setCreateMode('dynamic'));
+
+  function setPayloadType(type) {
+    state.payloadType = type;
+    document.querySelectorAll('[data-payloadtype]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.payloadtype === type);
+    });
+    document.querySelectorAll('.payload-pane').forEach((pane) => {
+      pane.hidden = pane.dataset.pane !== type;
+    });
+    $('urlFieldWrap').hidden = state.createMode === 'static' && type !== 'url';
+    updateCreatePreview();
+  }
+
+  document.querySelectorAll('[data-payloadtype]').forEach((btn) => {
+    btn.addEventListener('click', () => setPayloadType(btn.dataset.payloadtype));
+  });
+
+  // ---- Color Palettes ----
+  document.querySelectorAll('[data-palette]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.palette;
+      const p = PALETTES[key];
+      if (!p) return;
+      document.querySelectorAll('[data-palette]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.palette === key);
+      });
+      $('qrColor').value = p.dark;
+      $('qrAccent').value = p.accent;
+      $('qrAccentMix').value = String(p.mix);
+      $('paletteLabel').textContent = p.label;
+      updateCreatePreview();
+      if ($('batchApplyStyle').checked) updateBatchPreview();
+    });
+  });
+
+  // ---- Logo Mode ----
+  function syncLogoControls() {
+    const mode = $('qrLogoMode').value;
+    $('logoUploadWrap').hidden = mode !== 'image';
+    $('logoTextWrap').hidden = mode !== 'text';
+    $('logoOptionsWrap').hidden = mode === 'none';
+  }
+
+  $('qrLogoMode').addEventListener('change', () => {
+    syncLogoControls();
+    updateCreatePreview();
+    if ($('batchApplyStyle').checked) updateBatchPreview();
+  });
+
+  $('qrLogoFile').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    $('logoFileStatus').textContent = 'Processing logo…';
+    try {
+      const dataUrl = await window.QREngine.normalizeUploadedLogo(file);
+      state.logoImageDataUrl = dataUrl;
+      $('logoFileStatus').textContent = `Loaded ${file.name} (256px max, local only).`;
+      updateCreatePreview();
+      if ($('batchApplyStyle').checked) updateBatchPreview();
+    } catch (err) {
+      state.logoImageDataUrl = '';
+      $('logoFileStatus').textContent = err.message;
+    }
+  });
+
+  $('clearLogoBtn').addEventListener('click', () => {
+    state.logoImageDataUrl = '';
+    $('qrLogoFile').value = '';
+    $('logoFileStatus').textContent = '';
+    updateCreatePreview();
+    if ($('batchApplyStyle').checked) updateBatchPreview();
+  });
+
   // ---- Auth ----
   async function loadSession() {
     const params = new URLSearchParams(window.location.search);
@@ -246,16 +396,13 @@
       slot.appendChild(pill);
     } else {
       slot.appendChild(
-        el('a', { href: '/auth/hub?next=/', className: 'btn-primary btn-sm' }, 'Sign in with Set & Signal'),
+        el('a', { href: '/auth/hub?next=/', className: 'btn-primary btn-sm' }, 'Free Dynamic Links'),
       );
     }
 
-    $('createAuthBanner').hidden = state.authenticated;
-    $('hubEventPickerWrap').hidden = !state.authenticated;
-    $('createModeBadge').textContent = state.authenticated ? 'Dynamic · Tracked' : 'Offline · Static QR';
-    $('createSubmitBtn').textContent = state.authenticated
-      ? 'Create Tracked Shortlink & QR'
-      : 'Render Static QR';
+    // Keep Events & Reflinks hidden when logged out
+    $('hubTabBtn').hidden = !state.authenticated;
+    if (!state.authenticated && state.activeTab === 'hub') switchTab('create');
 
     $('hubSignInGate').hidden = state.authenticated;
     $('hubWorkspace').hidden = !state.authenticated;
@@ -263,7 +410,9 @@
 
     $('analyticsSignInGate').hidden = state.authenticated;
     $('analyticsWorkspace').hidden = !state.authenticated;
+    $('referralBox').hidden = state.authenticated;
 
+    setCreateMode(state.authenticated ? state.createMode : 'static');
     setBatchMode(state.authenticated ? state.batchMode : 'offline');
 
     if (state.authenticated) {
@@ -272,21 +421,60 @@
     updateCreatePreview();
   }
 
-  // ---- Tab 1: Create & Shorten ----
+  // ---- Tab 1 Preview & Save ----
   function updateCreatePreview() {
-    const dest = $('destUrl').value.trim() || 'https://setandsignal.com';
-    const title = $('linkTitle').value.trim();
-    const color = $('qrColor').value || '#16181a';
-    const caption = $('qrCaption').value.trim();
-    $('qrColorHex').textContent = color;
+    const style = currentDesignStyle(true);
+    $('qrColorHex').textContent = style.colorDark;
+    $('qrAccentHex').textContent = style.colorAccent;
+    $('qrBgColorHex').textContent = style.colorLight;
+    $('qrAccentMixVal').textContent = `${Math.round(style.accentMix * 100)}%`;
+    $('qrLogoScaleVal').textContent = `${Math.round(style.logoScale * 100)}%`;
 
-    const qrTarget = state.lastCreatedLink?.qrUrl || dest;
-    safeRenderQr($('createQrBox'), qrTarget, 152, color);
-    $('createPreviewHead').textContent = title || 'Set & Signal QR';
-    $('createPreviewCode').textContent = state.lastCreatedLink
-      ? state.lastCreatedLink.qrUrl.replace(/^https?:\/\//, '')
-      : dest.replace(/^https?:\/\//, '').slice(0, 42);
-    $('createPreviewMeta').textContent = caption || (state.lastCreatedLink ? 'Tracked dynamic QR · Level H' : 'Static preview · Level H');
+    const payload = currentPayload();
+    const box = $('createQrBox');
+    box.classList.toggle('is-transparent', style.transparentBg);
+
+    const headEl = $('createPreviewHead');
+    headEl.textContent = style.headerText;
+    headEl.hidden = !style.headerText;
+
+    const codeEl = $('createPreviewCode');
+    codeEl.textContent = style.caption;
+    codeEl.hidden = !style.caption;
+
+    const metaEl = $('createPreviewMeta');
+    metaEl.textContent = style.subCaption;
+    metaEl.hidden = !style.subCaption;
+
+    const res = renderSvgInto(box, payload, style, 220);
+    state.lastRender = res;
+
+    const contrastPill = $('pillContrast');
+    const levelPill = $('pillLevel');
+    const logoPill = $('pillLogo');
+
+    if (!res || !res.ok) {
+      contrastPill.textContent = payload ? 'Encoder loading' : 'Enter content to preview';
+      contrastPill.className = 'safety-pill is-warn';
+      logoPill.hidden = true;
+      return;
+    }
+
+    if (res.scannable) {
+      contrastPill.textContent = `${res.minContrast}:1 · Scan-safe`;
+      contrastPill.className = 'safety-pill';
+    } else {
+      contrastPill.textContent = `${res.minContrast}:1 · Low contrast`;
+      contrastPill.className = 'safety-pill is-warn';
+    }
+    levelPill.textContent = `Level ${res.level}`;
+    if (res.logoActive) {
+      logoPill.hidden = false;
+      logoPill.textContent = `Logo: ${res.coverPct}% · Safe`;
+      logoPill.className = 'safety-pill';
+    } else {
+      logoPill.hidden = true;
+    }
   }
 
   $('createForm').addEventListener('input', (e) => {
@@ -294,7 +482,17 @@
       state.lastCreatedLink = null;
       $('createdResultBox').hidden = true;
     }
+    if (e.target.id === 'qrColor' || e.target.id === 'qrAccent' || e.target.id === 'qrAccentMix') {
+      $('paletteLabel').textContent = 'Custom';
+      document.querySelectorAll('[data-palette]').forEach((b) => b.classList.remove('active'));
+    }
     updateCreatePreview();
+    if ($('batchApplyStyle').checked) updateBatchPreview();
+  });
+
+  $('createForm').addEventListener('change', () => {
+    updateCreatePreview();
+    if ($('batchApplyStyle').checked) updateBatchPreview();
   });
 
   $('hubEventSelect').addEventListener('change', () => {
@@ -313,17 +511,15 @@
 
   $('createForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const status = $('createStatus');
-    const dest = $('destUrl').value.trim();
-    if (!state.authenticated) {
+    if (state.createMode !== 'dynamic' || !state.authenticated) {
       updateCreatePreview();
-      status.textContent = 'Rendered static QR code! Use Download PNG or SVG, or sign in to save a dynamic shortlink.';
       return;
     }
-
+    const status = $('createStatus');
+    const dest = $('destUrl').value.trim();
     const btn = $('createSubmitBtn');
     btn.disabled = true;
-    status.textContent = 'Creating tracked shortlink…';
+    status.textContent = 'Saving dynamic shortlink…';
     try {
       const evId = $('hubEventSelect').value;
       const ev = state.events.find((x) => x.id === evId);
@@ -344,10 +540,7 @@
         utmContent: $('utmContent').value.trim() || undefined,
         expiresAt: expiresRaw ? new Date(expiresRaw).toISOString() : undefined,
         tags: $('linkTags').value.trim() || undefined,
-        qrStyle: {
-          colorDark: $('qrColor').value || '#16181a',
-          caption: $('qrCaption').value.trim() || undefined,
-        },
+        qrStyle: currentDesignStyle(false),
       };
       const data = await apiFetch('/api/links', {
         method: 'POST',
@@ -373,18 +566,37 @@
   $('copyQrBtn').addEventListener('click', () => {
     if (state.lastCreatedLink) copyText(state.lastCreatedLink.qrUrl, $('copyQrBtn'));
   });
-  $('downloadPngBtn').addEventListener('click', () => {
-    const target = state.lastCreatedLink?.qrUrl || $('destUrl').value.trim() || 'https://setandsignal.com';
-    const name = state.lastCreatedLink ? `qr-${state.lastCreatedLink.code}.png` : 'qr-code.png';
-    downloadQrPng(target, name, $('qrColor').value);
-  });
+
   $('downloadSvgBtn').addEventListener('click', () => {
-    const target = state.lastCreatedLink?.qrUrl || $('destUrl').value.trim() || 'https://setandsignal.com';
-    const name = state.lastCreatedLink ? `qr-${state.lastCreatedLink.code}.svg` : 'qr-code.svg';
-    downloadQrSvg(target, name, $('qrColor').value);
+    const payload = currentPayload();
+    if (!payload) {
+      showNotice('Enter a link or content first.');
+      return;
+    }
+    const style = currentDesignStyle(true);
+    const res = window.QREngine.renderQrSvg(payload, { ...style, sizePx: 512 });
+    if (!res.ok) return;
+    const name = state.lastCreatedLink ? `qr-${state.lastCreatedLink.code}.svg` : 'qr-studio-code.svg';
+    downloadSvgString(res.svg, name);
   });
 
-  // ---- Tab 2: Set & Signal Codes ----
+  $('downloadPngBtn').addEventListener('click', () => {
+    const payload = currentPayload();
+    if (!payload) {
+      showNotice('Enter a link or content first.');
+      return;
+    }
+    const style = currentDesignStyle(true);
+    const res = window.QREngine.renderQrSvg(payload, { ...style, sizePx: 1024 });
+    if (!res.ok) return;
+    const name = state.lastCreatedLink ? `qr-${state.lastCreatedLink.code}.png` : 'qr-studio-code.png';
+    downloadPngFromSvg(res.svg, name, 1024);
+  });
+
+  $('printCardBtn').addEventListener('click', () => openPrintCardWindow(false));
+  $('printSheet8Btn').addEventListener('click', () => openPrintCardWindow(true));
+
+  // ---- Tab 4: Events & Reflinks (Signed in) ----
   document.querySelectorAll('[data-hubtab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.hubTab = btn.dataset.hubtab;
@@ -417,7 +629,7 @@
     const select = $('hubEventSelect');
     const prev = select.value;
     select.innerHTML = '';
-    select.appendChild(el('option', { value: '' }, '— Custom URL (or choose a show) —'));
+    select.appendChild(el('option', { value: '' }, '— Custom URL (or choose an event) —'));
     state.events.slice(0, 120).forEach((ev) => {
       const label = [ev.date, ev.name, ev.venue].filter(Boolean).join(' · ');
       select.appendChild(el('option', { value: ev.id }, label));
@@ -439,7 +651,7 @@
     const list = $('hubEventsList');
     list.innerHTML = '';
     if (!state.events.length) {
-      list.appendChild(el('div', { className: 'empty-card' }, 'No matching Set & Signal events found.'));
+      list.appendChild(el('div', { className: 'empty-card' }, 'No matching events found.'));
       return;
     }
     state.events.slice(0, 80).forEach((ev) => {
@@ -458,6 +670,7 @@
       const actions = el('div', { className: 'action-cluster' });
       const createBtn = el('button', { type: 'button', className: 'btn-primary btn-sm' }, 'Create QR');
       createBtn.addEventListener('click', () => {
+        setCreateMode('dynamic');
         $('hubEventSelect').value = ev.id;
         $('destUrl').value = ev.suggestedUrl;
         $('linkTitle').value = ev.name;
@@ -474,7 +687,7 @@
         $('batchDestUrl').value = ev.suggestedUrl;
         $('batchEventName').value = ev.name;
         $('batchEventId').value = ev.id;
-        $('batchPrefix').value = (ev.code || ev.id).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 10) || 'show';
+        $('batchPrefix').value = (ev.code || ev.id).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 10) || 'ev';
         setBatchMode(state.authenticated ? 'tracked' : 'offline');
         switchTab('batch');
         updateBatchPreview();
@@ -503,7 +716,7 @@
     try {
       const data = await apiFetch(`/api/hub/reflinks?q=${q}&event=${ev}`);
       state.reflinks = data.reflinks || [];
-      $('hubRefStatus').textContent = `${state.reflinks.length} promo reflinks loaded from Set & Signal.`;
+      $('hubRefStatus').textContent = `${state.reflinks.length} promo reflinks loaded.`;
       renderHubReflinks();
     } catch (err) {
       $('hubRefStatus').textContent = err.message;
@@ -610,7 +823,7 @@
     }
   });
 
-  // ---- Tab 3: Links & Analytics ----
+  // ---- Tab 3: My Links & Scans ----
   document.querySelectorAll('[data-days]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.analyticsDays = Number(btn.dataset.days) || 30;
@@ -765,7 +978,7 @@
     tbody.innerHTML = '';
     if (!state.links.length) {
       const tr = el('tr');
-      const td = el('td', { colspan: '7', style: 'text-align:center;color:#575b60;padding:24px;' }, 'No links yet — create one in Create & Shorten or sync from Set & Signal.');
+      const td = el('td', { colspan: '7', style: 'text-align:center;color:#575b60;padding:24px;' }, 'No links yet — switch to Dynamic Link in Design QR Code to save your first tracked link.');
       tr.appendChild(td);
       tbody.appendChild(tr);
       return;
@@ -798,8 +1011,16 @@
       const cluster = el('div', { className: 'action-cluster' });
       const copyBtn = el('button', { type: 'button', className: 'btn-ghost btn-sm' }, 'Copy');
       copyBtn.addEventListener('click', () => copyText(link.shortUrl, copyBtn));
+      const svgBtn = el('button', { type: 'button', className: 'btn-ghost btn-sm' }, 'SVG');
+      svgBtn.addEventListener('click', () => {
+        const res = window.QREngine.renderQrSvg(link.qrUrl, { ...(link.qrStyle || {}), sizePx: 512 });
+        if (res.ok) downloadSvgString(res.svg, `qr-${link.code}.svg`);
+      });
       const dlBtn = el('button', { type: 'button', className: 'btn-ghost btn-sm' }, 'PNG');
-      dlBtn.addEventListener('click', () => downloadQrPng(link.qrUrl, `qr-${link.code}.png`, link.qrStyle?.colorDark));
+      dlBtn.addEventListener('click', () => {
+        const res = window.QREngine.renderQrSvg(link.qrUrl, { ...(link.qrStyle || {}), sizePx: 1024 });
+        if (res.ok) downloadPngFromSvg(res.svg, `qr-${link.code}.png`, 1024);
+      });
       const statsBtn = el('button', { type: 'button', className: 'btn-ghost btn-sm' }, 'Stats');
       statsBtn.addEventListener('click', () => openLinkDetail(link.id));
       const editBtn = el('button', { type: 'button', className: 'btn-ghost btn-sm' }, 'Edit');
@@ -815,7 +1036,7 @@
           showNotice(err.message);
         }
       });
-      cluster.append(copyBtn, dlBtn, statsBtn, editBtn, delBtn);
+      cluster.append(copyBtn, svgBtn, dlBtn, statsBtn, editBtn, delBtn);
       actTd.appendChild(cluster);
       tr.appendChild(actTd);
       tbody.appendChild(tr);
@@ -926,17 +1147,18 @@
     }
   });
 
-  // ---- Tab 4: Batch Print Sheets ----
+  // ---- Tab 2: Batch Print Sheets ----
   function setBatchMode(mode) {
     state.batchMode = mode === 'tracked' && state.authenticated ? 'tracked' : 'offline';
     $('batchModeTracked').classList.toggle('active', state.batchMode === 'tracked');
     $('batchModeOffline').classList.toggle('active', state.batchMode === 'offline');
     $('batchTrackedFields').hidden = state.batchMode !== 'tracked';
+    $('batchOfflineNameWrap').hidden = state.batchMode === 'tracked';
     $('batchModeTracked').disabled = !state.authenticated;
     $('batchSubmitBtn').textContent =
       state.batchMode === 'tracked'
         ? 'Mint Tracked QR Sheets'
-        : 'Generate Offline Print Sheets';
+        : 'Generate Printable Sheets';
     updateBatchPreview();
   }
 
@@ -1017,6 +1239,27 @@
     return 132;
   }
 
+  function batchRenderStyle() {
+    if ($('batchApplyStyle').checked) {
+      return currentDesignStyle(true);
+    }
+    return {
+      colorDark: '#16181a',
+      colorLight: '#ffffff',
+      accentMix: 0,
+      moduleStyle: 'square',
+      eyeStyle: 'square',
+      logoMode: 'none',
+    };
+  }
+
+  function batchNameValue() {
+    if (state.batchMode === 'tracked') {
+      return $('batchEventName').value.trim() || 'Front Lobby';
+    }
+    return $('batchOfflineName').value.trim() || 'Front Lobby';
+  }
+
   function updateBatchPreview() {
     const areas = readBatchAreas();
     const count = Math.max(0, Math.min(100, parseInt($('labelsPerZone').value, 10) || 0));
@@ -1024,20 +1267,21 @@
     $('batchCount').textContent = `${total} label${total === 1 ? '' : 's'} · ${areas.length} sheet${areas.length === 1 ? '' : 's'}`;
 
     const first = areas[0] || { name: 'Main Floor', code: 'MF' };
-    const evName = $('batchEventName').value.trim() || 'Set & Signal Batch';
-    const prefix = ($('batchPrefix').value.trim() || 'sat').toLowerCase().replace(/[^a-z0-9]+/g, '');
-    $('previewSheetHead').textContent = `${first.name} · ${evName}`;
-    $('previewLabelCode').textContent = `${first.code}-001 · ${evName}`;
+    const bName = batchNameValue();
+    const prefix = ($('batchPrefix').value.trim() || 'lobby').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    $('previewSheetHead').textContent = `${first.name} · ${bName}`;
+    $('previewLabelCode').textContent = `${first.code}-001 · ${bName}`;
     const sampleText =
       state.batchMode === 'tracked'
         ? `${window.location.origin}/q/${prefix}-${first.code.toLowerCase()}-001`
-        : JSON.stringify({ zone: first.code, num: '001', batch: evName });
+        : JSON.stringify({ zone: first.code, num: '001', batch: bName });
     $('previewLabelMeta').textContent =
       state.batchMode === 'tracked' ? `Tracked /q/${prefix}-${first.code.toLowerCase()}-001` : 'Offline JSON label';
-    safeRenderQr($('sampleQr'), sampleText, 116, '#16181a');
+    renderSvgInto($('sampleQr'), sampleText, batchRenderStyle(), 148);
   }
 
   $('batchForm').addEventListener('input', updateBatchPreview);
+  $('batchForm').addEventListener('change', updateBatchPreview);
   $('labelSize').addEventListener('change', () => {
     applyDensityClass();
     updateBatchPreview();
@@ -1048,6 +1292,7 @@
     container.innerHTML = '';
     applyDensityClass();
     const size = qrPixelSize();
+    const style = batchRenderStyle();
 
     const groups = new Map();
     items.forEach((item) => {
@@ -1068,7 +1313,7 @@
       groupItems.forEach((item) => {
         const card = el('div', { className: 'qrCode' });
         const qrHolder = el('div');
-        safeRenderQr(qrHolder, item.qrUrl || item.payload, size, '#16181a');
+        renderSvgInto(qrHolder, item.qrUrl || item.payload, style, size);
         card.appendChild(qrHolder);
         card.appendChild(el('p', { className: 'qr-label-main' }, item.title || item.label));
         card.appendChild(el('p', { className: 'qr-label-sub' }, item.code ? `/q/${item.code}` : item.sub || ''));
@@ -1109,8 +1354,8 @@
             count,
           }),
         });
-        renderPrintableLinksSheet(res.links, $('batchEventName').value.trim() || 'Tracked Event Sheet');
-        status.textContent = `Minted ${res.count} tracked QR shortlinks! Scroll down to review or press Print Sheets.`;
+        renderPrintableLinksSheet(res.links, $('batchEventName').value.trim() || 'Tracked Sheet');
+        status.textContent = `Minted ${res.count} tracked QR shortlinks. Scroll down to review or press Print Sheets.`;
         $('outputBar').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (err) {
         status.textContent = err.message;
@@ -1120,9 +1365,8 @@
       return;
     }
 
-    // Offline static print labels
     const items = [];
-    const batchName = $('batchEventName').value.trim() || 'Production Labels';
+    const batchName = batchNameValue();
     areas.forEach((a) => {
       for (let i = 1; i <= count; i++) {
         const seq = String(i).padStart(3, '0');
@@ -1135,7 +1379,7 @@
       }
     });
     renderPrintableLinksSheet(items, batchName);
-    status.textContent = `Generated ${items.length} offline print labels.`;
+    status.textContent = `Generated ${items.length} printable labels.`;
     $('outputBar').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 
@@ -1155,6 +1399,7 @@
   });
 
   // Boot
+  syncLogoControls();
   applyBatchPreset('event');
   loadSession();
 })();

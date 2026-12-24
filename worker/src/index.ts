@@ -67,7 +67,7 @@ export default {
         {
           contractVersion: '0.1',
           app: 'qr-gen',
-          name: 'Set & Signal QR & Shortlinks',
+          name: 'QR Studio — Free QR Codes & Dynamic Shortlinks',
           origin: nonEmpty(env.PUBLIC_ORIGIN) ?? DEFAULT_PUBLIC_ORIGIN,
           hubOrigin: nonEmpty(env.HUB_ORIGIN) ?? DEFAULT_HUB_ORIGIN,
           version,
@@ -91,6 +91,9 @@ export default {
             analyticsOverview: '/api/analytics/overview',
           },
           capabilities: [
+            'styled-vector-qr',
+            'custom-logo-qr',
+            'contrast-guard',
             'dynamic-shortlinks',
             'tracked-qr-codes',
             'setandsignal-event-sync',

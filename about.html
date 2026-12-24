@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Set &amp; Signal QR &amp; Shortlinks — Tracked QR Codes, Shortlinks &amp; Print Sheets</title>
-  <meta name="description" content="Create dynamic shortlinks, editable QR codes, Set &amp; Signal event and promo reflink sheets, and real-time scan analytics — all under qr.setandsignal.com." />
+  <title>QR Studio — Free QR Codes with Logos, Colors &amp; Dynamic Links</title>
+  <meta name="description" content="Free community QR code designer with custom logos, colors, gradients, rounded and dot shapes, print sheets, and optional editable dynamic shortlinks." />
   <style>
     :root {
       --paper: #f5f2eb;
@@ -42,6 +42,7 @@
     .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; flex-wrap: wrap; }
     .nav-links a { color: var(--muted); font-weight: 500; }
     .nav-links a:hover { color: var(--ink); }
+    .nav-links a.btn-primary { color: #ffffff; }
     .btn { display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 700; font-size: 14px; border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink); }
     .btn:hover { text-decoration: none; border-color: var(--ink); }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
@@ -66,7 +67,7 @@
     .sheet-callout p { margin: 0; color: var(--muted); max-width: 56ch; }
     footer { padding: 26px 0 38px; font-size: 13px; color: var(--muted); }
     .footer-row { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-    .footer-links { display: flex; gap: 16px; }
+    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -76,13 +77,13 @@
         <span class="brand-mark" aria-hidden="true">
           <span></span><span></span><span></span><span></span>
         </span>
-        <span>Set &amp; Signal QR</span>
+        <span>QR Studio</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#workflows">Workflows</a>
-        <a href="#analytics">Analytics</a>
-        <a href="https://setandsignal.com/apps">More tools</a>
-        <a class="btn btn-primary btn-sm" href="/">Open Studio</a>
+        <a href="#features">Designer</a>
+        <a href="#dynamic">Dynamic Links</a>
+        <a href="/pricing">Pricing</a>
+        <a class="btn btn-primary btn-sm" href="/">Open Designer</a>
       </nav>
     </div>
   </header>
@@ -91,59 +92,59 @@
     <div class="wrap">
       <div class="hero">
         <span class="badge">Free Founding Preview</span>
-        <h1>Dynamic QR codes, shortlinks, and print sheets built for live events.</h1>
+        <h1>Custom QR codes with logos, colors, and shapes — free for the community.</h1>
         <p class="lead">
-          Turn Set &amp; Signal shows, promo reflinks, and custom URLs into editable shortlinks
-          and high-contrast QR codes — complete with bot-filtered scan analytics and cut-ready
-          sheets for doors, tables, bars, and AV gear cases.
+          Design crisp vector QR codes with your own logo, brand colors, rounded or dot patterns,
+          and automatic scan-safety checks. Download SVG/PNG or print 1-up cards and cut-ready sheets
+          with no account, no watermarks, and no expiration.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="/">Open QR &amp; Shortlinks</a>
-          <a class="btn" href="https://setandsignal.com/apps">Explore Set &amp; Signal Tools</a>
+          <a class="btn btn-primary" href="/">Open QR Studio</a>
+          <a class="btn" href="/pricing">See What&rsquo;s Free</a>
         </div>
       </div>
 
-      <section id="workflows">
-        <h2>One studio for links, promos, and print signage</h2>
-        <p class="sub">Stop reprinting flyers when a URL changes, and pull unique codes straight from your Set &amp; Signal catalog.</p>
+      <section id="features">
+        <h2>Everything you need to print codes that actually scan</h2>
+        <p class="sub">Built right in your browser so static QR codes stay instant, private, and free forever.</p>
         <div class="grid-3">
           <article class="card">
-            <div class="card-kicker">Dynamic Shortlinks</div>
-            <h3>Edit destinations anytime</h3>
-            <p>Shortlinks (<code>/r/code</code>) and QR redirects (<code>/q/code</code>) run at the edge with KV caching. Change where a printed poster points without reprinting a single card.</p>
+            <div class="card-kicker">Custom Logos &amp; Badges</div>
+            <h3>Diamond, circle, or rounded frame</h3>
+            <p>Upload a PNG, JPG, WebP, or SVG logo — or drop in a short monogram. QR Studio automatically caps center coverage for Level H error correction.</p>
           </article>
           <article class="card">
-            <div class="card-kicker">Set &amp; Signal Sync</div>
-            <h3>Events &amp; promo reflinks</h3>
-            <p>Pull upcoming shows and unique promoter reflinks directly from Set &amp; Signal, preserve hash attribution tags, and mint promoter QR cards in one click.</p>
+            <div class="card-kicker">Colors, Gradients &amp; Shapes</div>
+            <h3>Match your flyer or menu</h3>
+            <p>Switch between fused rounded bars, classic squares, dots, soft squares, or diamonds, choose corner eye styles, and check WCAG contrast live.</p>
           </article>
           <article class="card">
-            <div class="card-kicker">Print Shop Sheets</div>
-            <h3>Tables, doors &amp; flight cases</h3>
-            <p>Generate cut-ready sheets with per-zone page breaks for event check-in, VIP tables, venue signage, and AV racks — tracked online or printed offline.</p>
+            <div class="card-kicker">Print-Ready Output</div>
+            <h3>Vector SVG, crisp PNG &amp; sheets</h3>
+            <p>Export scalable SVGs or 1024px PNGs, print 2&ndash;6 inch single cards, run 8-up table-tent sheets, or generate numbered batch label sheets.</p>
           </article>
         </div>
       </section>
 
-      <section id="analytics">
-        <h2>Real scan analytics without creepy tracking</h2>
-        <p class="sub">Built to tell you which flyer, table card, or promoter link actually brought people through the door.</p>
+      <section id="dynamic">
+        <h2>Need to change a link after printing?</h2>
+        <p class="sub">Static codes never expire. When you want editable destinations or scan counts, sign in for free dynamic shortlinks.</p>
         <div class="grid-2">
           <article class="card">
-            <h3>Human scans vs. bot previews</h3>
-            <p>Link unfurlers from Slack, Discord, Meta, WhatsApp, and HEAD probes are separated automatically so your counts reflect real attendees.</p>
+            <h3>Edit destinations anytime</h3>
+            <p>Dynamic QR codes encode a short redirect (<code>/q/code</code>) so you can point next week&rsquo;s flyer or table sign to a new page without reprinting.</p>
           </article>
           <article class="card">
-            <h3>QR vs. shortlink split</h3>
-            <p>Every saved item issues both a shareable shortlink (<code>/r/code</code>) and a QR URL (<code>/q/code</code>) so printed signage and social posts never blur together.</p>
+            <h3>QR scans vs. shared link clicks</h3>
+            <p>Every saved item issues both a shareable shortlink (<code>/r/code</code>) and a QR URL (<code>/q/code</code>), separating printed scans from social clicks.</p>
           </article>
           <article class="card">
-            <h3>Daily trend, device &amp; location</h3>
-            <p>See daily activity curves, mobile vs. desktop splits, operating systems, top cities/countries, referrers, and downloadable CSV exports.</p>
+            <h3>Bot previews filtered out</h3>
+            <p>Automated link unfurlers from Slack, Discord, Meta, WhatsApp, and HEAD probes are separated from real human visits automatically.</p>
           </article>
           <article class="card">
-            <h3>Privacy-first by default</h3>
-            <p>Unique daily scan estimates use a salted one-way daily hash. No raw IP addresses, browser cookies, or ad-network pixels are stored on redirects.</p>
+            <h3>Privacy-first analytics</h3>
+            <p>Daily unique estimates use a salted one-way daily hash. No raw IP addresses, browser cookies, or ad-network pixels are stored on redirects.</p>
           </article>
         </div>
       </section>
@@ -151,12 +152,12 @@
       <section style="border-bottom: 0;">
         <div class="sheet-callout">
           <div>
-            <h2>Free Founding Preview</h2>
-            <p>Create offline QR codes and printable sheets instantly, or sign in with your Set &amp; Signal account to unlock dynamic shortlinks, event/reflink sync, and scan analytics.</p>
+            <h2>Provided free to the community by Set &amp; Signal</h2>
+            <p>Start designing static QR codes immediately — or create a free account whenever you want editable links, scan counts, and CSV exports.</p>
           </div>
           <div class="cta-row">
-            <a class="btn btn-primary" href="/">Launch Studio</a>
-            <a class="btn" href="https://setandsignal.com/apps">All Set &amp; Signal Apps</a>
+            <a class="btn btn-primary" href="/">Launch QR Studio</a>
+            <a class="btn" href="https://setandsignal.com/apps">Explore Optional Tools</a>
           </div>
         </div>
       </section>
@@ -165,10 +166,11 @@
 
   <footer>
     <div class="wrap footer-row">
-      <span>Set &amp; Signal QR &amp; Shortlinks · Part of the <a href="https://setandsignal.com/apps">Set &amp; Signal</a> toolkit</span>
+      <span>QR Studio &middot; Provided free to the community by <a href="https://setandsignal.com/apps">Set &amp; Signal</a></span>
       <span class="footer-links">
-        <a href="/">Studio</a>
-        <a href="https://setandsignal.com/apps">All Tools</a>
+        <a href="/">Designer</a>
+        <a href="/pricing">Pricing</a>
+        <a href="https://setandsignal.com/apps">More tools</a>
       </span>
     </div>
   </footer>

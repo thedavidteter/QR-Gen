@@ -4,8 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Set &amp; Signal QR &amp; Shortlinks</title>
-  <meta name="description" content="Dynamic shortlinks, editable QR codes, Set &amp; Signal event and promo reflink sync, scan analytics, and batch print sheets for live events.">
+  <title>QR Studio — Free QR Code Designer, Logos &amp; Dynamic Shortlinks</title>
+  <meta name="description" content="Free community QR code designer with custom logos, brand colors, gradients, rounded and dot shapes, print sheets, and optional editable dynamic shortlinks.">
   <link rel="stylesheet" href="qr.css">
 </head>
 
@@ -17,25 +17,24 @@
           <span></span><span></span><span></span><span></span>
         </span>
         <span class="brand-text">
-          <strong>Set &amp; Signal QR</strong>
-          <small>Shortlinks · Analytics · Print Sheets</small>
+          <strong>QR Studio</strong>
+          <small>Free QR Codes · Logos · Print Sheets</small>
         </span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <span class="preview-pill">Free Founding Preview</span>
         <a href="/about">How it works</a>
-        <a href="https://setandsignal.com/apps">More tools</a>
+        <a href="/pricing">Pricing</a>
         <span id="authSlot">
-          <a href="/auth/hub?next=/" class="btn-primary btn-sm" id="signInBtn">Sign in with Set &amp; Signal</a>
+          <a href="/auth/hub?next=/" class="btn-primary btn-sm" id="signInBtn">Free Dynamic Links</a>
         </span>
       </nav>
     </div>
     <div class="tab-bar-wrap">
       <div class="wrap tab-bar" role="tablist" aria-label="Studio workspace">
-        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="create">Create &amp; Shorten</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="hub">Set &amp; Signal Codes</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="analytics">Links &amp; Analytics</button>
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="create">Design QR Code</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="batch">Batch Print Sheets</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="analytics">My Links &amp; Scans</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="hub" id="hubTabBtn" hidden>Events &amp; Reflinks</button>
       </div>
     </div>
   </header>
@@ -43,102 +42,334 @@
   <main class="wrap page-main">
     <div id="globalNotice" class="notice-bar no-print" role="status" aria-live="polite" hidden></div>
 
-    <!-- TAB 1: CREATE & SHORTEN -->
+    <!-- TAB 1: DESIGN QR CODE -->
     <section class="tab-panel active no-print" id="tab-create" role="tabpanel">
       <div class="intro">
-        <p class="eyebrow">Dynamic QR &amp; shortlinks</p>
-        <h1>One shortlink, one QR, editable anytime.</h1>
+        <p class="eyebrow">Free community QR designer</p>
+        <h1>Custom QR codes with logos, colors, and shapes.</h1>
         <p class="lead">
-          Turn any URL or Set &amp; Signal event into a trackable shortlink (<code>qr.setandsignal.com/r/code</code>) and matching QR code (<code>/q/code</code>) — with separate scan vs. click metrics.
+          Design scannable vector QR codes for websites, Wi-Fi, menus, flyers, and signs — no account, no watermarks, and no expiration. Need to edit a link after printing? Unlock free dynamic links anytime.
         </p>
-      </div>
-
-      <div id="createAuthBanner" class="auth-banner" hidden>
-        <div>
-          <strong>Offline static QR mode</strong>
-          <p class="hint" style="margin:2px 0 0;">Generate &amp; download instant QR PNG/SVG files right now. Sign in with Set &amp; Signal to save dynamic editable shortlinks and track scans.</p>
-        </div>
-        <a href="/auth/hub?next=/" class="btn-primary btn-sm">Sign in with Set &amp; Signal</a>
       </div>
 
       <div class="workspace">
         <form id="createForm" class="builder-card">
-          <div class="card-head">
-            <span class="section-label">Configure destination &amp; tracking</span>
-            <span class="batch-count" id="createModeBadge">Dynamic · Tracked</span>
+          <div class="segmented mode-switch" role="group" aria-label="QR code mode">
+            <button type="button" class="seg-btn active" data-createmode="static" id="modeStaticBtn">Static QR (Free · Instant)</button>
+            <button type="button" class="seg-btn" data-createmode="dynamic" id="modeDynamicBtn">Dynamic Link (Editable + Scans)</button>
           </div>
 
-          <div class="field" id="hubEventPickerWrap" style="margin-bottom:14px;" hidden>
-            <label for="hubEventSelect">Pull from Set &amp; Signal event (optional)</label>
-            <select id="hubEventSelect">
-              <option value="">— Custom URL (or choose a show) —</option>
-            </select>
-          </div>
-
-          <div class="field" style="margin-bottom:14px;">
-            <label for="destUrl">Destination URL</label>
-            <input id="destUrl" type="url" placeholder="https://setandsignal.com/..." value="https://setandsignal.com" required>
-          </div>
-
-          <div class="grid-2-form">
-            <div class="field">
-              <label for="linkTitle">Label / Title</label>
-              <input id="linkTitle" type="text" placeholder="e.g. Saturday Showcase Flyer" maxlength="140">
+          <div id="dynamicUpsellCallout" class="auth-banner" style="margin-bottom:14px;" hidden>
+            <div>
+              <strong>Edit printed links &amp; see real scans — free</strong>
+              <p class="hint" style="margin:2px 0 0;">Change where printed QR codes point anytime + track human scans with bots filtered. Free with a Set &amp; Signal account.</p>
             </div>
-            <div class="field">
-              <label for="customSlug">Custom slug (optional)</label>
-              <input id="customSlug" type="text" placeholder="auto (e.g. sat-flyer)" maxlength="48" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,47}">
-            </div>
+            <a href="/auth/hub?next=/" class="btn-primary btn-sm">Unlock Free Dynamic Links →</a>
           </div>
 
-          <div class="grid-2-form">
-            <div class="field">
-              <label for="qrColor">QR foreground color</label>
-              <div class="color-row">
-                <input id="qrColor" type="color" value="#16181a" aria-label="QR foreground color">
-                <span class="mono-sm" id="qrColorHex">#16181a</span>
+          <!-- Content type pills (Static mode) -->
+          <div id="staticContentWrap">
+            <div class="content-type-bar" role="group" aria-label="Content type">
+              <button type="button" class="chip-btn active" data-payloadtype="url">Website</button>
+              <button type="button" class="chip-btn" data-payloadtype="wifi">Wi-Fi</button>
+              <button type="button" class="chip-btn" data-payloadtype="text">Plain Text</button>
+              <button type="button" class="chip-btn" data-payloadtype="email">Email</button>
+              <button type="button" class="chip-btn" data-payloadtype="phone">Phone</button>
+              <button type="button" class="chip-btn" data-payloadtype="sms">SMS</button>
+            </div>
+
+            <div class="payload-pane" data-pane="wifi" hidden>
+              <div class="grid-2-form">
+                <div class="field">
+                  <label for="wifiSsid">Network Name (SSID)</label>
+                  <input id="wifiSsid" type="text" placeholder="Guest Wi-Fi">
+                </div>
+                <div class="field">
+                  <label for="wifiEnc">Security</label>
+                  <select id="wifiEnc">
+                    <option value="WPA" selected>WPA / WPA2 / WPA3</option>
+                    <option value="WEP">WEP</option>
+                    <option value="nopass">Open (no password)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2-form">
+                <div class="field">
+                  <label for="wifiPass">Password</label>
+                  <input id="wifiPass" type="text" placeholder="Network password">
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <label class="checkbox-inline" style="margin-bottom:10px;"><input id="wifiHidden" type="checkbox"> Hidden network</label>
+                </div>
               </div>
             </div>
-            <div class="field">
-              <label for="qrCaption">Print caption (optional)</label>
-              <input id="qrCaption" type="text" placeholder="Scan for tickets" maxlength="80">
+
+            <div class="payload-pane" data-pane="text" hidden>
+              <div class="field" style="margin-bottom:14px;">
+                <label for="plainText">Text content</label>
+                <textarea id="plainText" rows="3" placeholder="Enter a note, menu item, door code, or instructions…"></textarea>
+              </div>
+            </div>
+
+            <div class="payload-pane" data-pane="email" hidden>
+              <div class="grid-2-form">
+                <div class="field">
+                  <label for="emailAddr">Email address</label>
+                  <input id="emailAddr" type="email" placeholder="hello@example.com">
+                </div>
+                <div class="field">
+                  <label for="emailSubject">Subject (optional)</label>
+                  <input id="emailSubject" type="text" placeholder="Hello">
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:14px;">
+                <label for="emailBody">Message (optional)</label>
+                <input id="emailBody" type="text" placeholder="Optional prefilled message">
+              </div>
+            </div>
+
+            <div class="payload-pane" data-pane="phone" hidden>
+              <div class="field" style="margin-bottom:14px;">
+                <label for="phoneNum">Phone number</label>
+                <input id="phoneNum" type="tel" placeholder="+1 555 010 9999">
+              </div>
+            </div>
+
+            <div class="payload-pane" data-pane="sms" hidden>
+              <div class="grid-2-form">
+                <div class="field">
+                  <label for="smsNum">SMS number</label>
+                  <input id="smsNum" type="tel" placeholder="+1 555 010 9999">
+                </div>
+                <div class="field">
+                  <label for="smsBody">Message (optional)</label>
+                  <input id="smsBody" type="text" placeholder="Hi! I have a question">
+                </div>
+              </div>
             </div>
           </div>
 
-          <details class="utm-details">
-            <summary>UTM attribution tags &amp; expiration (optional)</summary>
+          <!-- URL / Dynamic destination -->
+          <div id="urlFieldWrap">
+            <div class="field" id="hubEventPickerWrap" style="margin-bottom:14px;" hidden>
+              <label for="hubEventSelect">Pull from Set &amp; Signal event (optional)</label>
+              <select id="hubEventSelect">
+                <option value="">— Custom URL (or choose an event) —</option>
+              </select>
+            </div>
+
+            <div class="field" style="margin-bottom:14px;">
+              <label for="destUrl">Website URL</label>
+              <input id="destUrl" type="url" placeholder="https://yourwebsite.com" value="https://yourwebsite.com">
+            </div>
+          </div>
+
+          <!-- Dynamic link metadata (shown when dynamic mode & signed in) -->
+          <div id="dynamicFieldsWrap" hidden>
+            <div class="grid-2-form">
+              <div class="field">
+                <label for="linkTitle">Link Label / Title</label>
+                <input id="linkTitle" type="text" placeholder="e.g. Spring Menu Flyer" maxlength="140">
+              </div>
+              <div class="field">
+                <label for="customSlug">Custom short slug (optional)</label>
+                <input id="customSlug" type="text" placeholder="auto (e.g. spring-menu)" maxlength="48" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,47}">
+              </div>
+            </div>
+            <details class="utm-details">
+              <summary>UTM attribution tags &amp; expiration (optional)</summary>
+              <div class="utm-grid">
+                <div class="field">
+                  <label for="utmSource">utm_source</label>
+                  <input id="utmSource" type="text" placeholder="flyer, poster, ig" maxlength="80">
+                </div>
+                <div class="field">
+                  <label for="utmMedium">utm_medium</label>
+                  <input id="utmMedium" type="text" placeholder="qr, social, sms" maxlength="80">
+                </div>
+                <div class="field">
+                  <label for="utmCampaign">utm_campaign</label>
+                  <input id="utmCampaign" type="text" placeholder="campaign-name" maxlength="100">
+                </div>
+                <div class="field">
+                  <label for="utmContent">utm_content</label>
+                  <input id="utmContent" type="text" placeholder="door-a, table-card" maxlength="100">
+                </div>
+                <div class="field">
+                  <label for="linkExpires">Expires at (optional)</label>
+                  <input id="linkExpires" type="datetime-local">
+                </div>
+                <div class="field">
+                  <label for="linkTags">Tags (comma-separated)</label>
+                  <input id="linkTags" type="text" placeholder="flyer, menu">
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Colors & Gradient -->
+          <div class="designer-section">
+            <div class="designer-section-title">
+              <span>Colors &amp; Gradient</span>
+              <span class="mono-sm" id="paletteLabel">Classic Ink</span>
+            </div>
+            <div class="swatch-row" role="group" aria-label="Color presets">
+              <button type="button" class="swatch-btn active" data-palette="classic" title="Classic Ink" style="background:#16181a;" aria-label="Classic Ink"></button>
+              <button type="button" class="swatch-btn" data-palette="cobalt" title="Cobalt" style="background:#1b4f8c;" aria-label="Cobalt"></button>
+              <button type="button" class="swatch-btn" data-palette="forest" title="Forest" style="background:#1f5f46;" aria-label="Forest"></button>
+              <button type="button" class="swatch-btn" data-palette="espresso" title="Warm Espresso" style="background:#4a2e1f;" aria-label="Warm Espresso"></button>
+              <button type="button" class="swatch-btn" data-palette="ember" title="Signal Ember" style="background:#b83c00;" aria-label="Signal Ember"></button>
+              <button type="button" class="swatch-btn" data-palette="berry" title="Berry" style="background:#7a2252;" aria-label="Berry"></button>
+              <button type="button" class="swatch-btn" data-palette="slate" title="Slate" style="background:#334155;" aria-label="Slate"></button>
+            </div>
+            <div class="grid-2-form">
+              <div class="field">
+                <label for="qrColor">Foreground color</label>
+                <div class="color-row">
+                  <input id="qrColor" type="color" value="#16181a" aria-label="Foreground color">
+                  <span class="mono-sm" id="qrColorHex">#16181a</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="qrAccent">Gradient accent color</label>
+                <div class="color-row">
+                  <input id="qrAccent" type="color" value="#1b4f8c" aria-label="Gradient accent color">
+                  <span class="mono-sm" id="qrAccentHex">#1b4f8c</span>
+                </div>
+              </div>
+            </div>
+            <div class="grid-2-form">
+              <div class="field">
+                <label for="qrAccentMix">Gradient mix</label>
+                <div class="field-range-row">
+                  <input id="qrAccentMix" type="range" min="0" max="100" value="0">
+                  <span class="range-val" id="qrAccentMixVal">0%</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="qrBgColor">Background color</label>
+                <div class="color-row">
+                  <input id="qrBgColor" type="color" value="#ffffff" aria-label="Background color">
+                  <span class="mono-sm" id="qrBgColorHex">#ffffff</span>
+                </div>
+              </div>
+            </div>
+            <div class="check-row">
+              <label class="checkbox-inline"><input id="qrTransparentBg" type="checkbox"> Transparent background</label>
+              <label class="checkbox-inline"><input id="qrContrastGuard" type="checkbox" checked> Auto scan-safe contrast (&ge; 4.5:1)</label>
+            </div>
+          </div>
+
+          <!-- Shapes & Corners -->
+          <div class="designer-section">
+            <div class="designer-section-title">Shapes &amp; Corners</div>
+            <div class="grid-2-form">
+              <div class="field">
+                <label for="qrModuleStyle">Dot / module shape</label>
+                <select id="qrModuleStyle">
+                  <option value="rounded" selected>Rounded Bars</option>
+                  <option value="square">Classic Square</option>
+                  <option value="dots">Circles / Dots</option>
+                  <option value="soft-square">Soft Squares</option>
+                  <option value="diamond-dots">Diamonds</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="qrEyeStyle">Corner eye shape</label>
+                <select id="qrEyeStyle">
+                  <option value="rounded" selected>Rounded</option>
+                  <option value="square">Classic Square</option>
+                  <option value="pill">Pill / Circle</option>
+                </select>
+              </div>
+            </div>
+            <div class="check-row">
+              <label class="checkbox-inline"><input id="qrEyeAccent" type="checkbox"> Two-tone eye accent (uses gradient accent)</label>
+            </div>
+          </div>
+
+          <!-- Center Logo / Badge -->
+          <div class="designer-section">
+            <div class="designer-section-title">Center Logo / Badge</div>
+            <div class="grid-2-form">
+              <div class="field">
+                <label for="qrLogoMode">Logo mode</label>
+                <select id="qrLogoMode">
+                  <option value="none" selected>None</option>
+                  <option value="image">Upload Logo</option>
+                  <option value="text">Text / Monogram</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="qrLogoShape">Frame shape</label>
+                <select id="qrLogoShape">
+                  <option value="diamond" selected>Diamond</option>
+                  <option value="circle">Circle</option>
+                  <option value="rounded">Rounded Square</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="logoUploadWrap" class="field" style="margin-bottom:12px;" hidden>
+              <label for="qrLogoFile">Upload logo (PNG, JPG, WebP, or SVG &mdash; stays in your browser)</label>
+              <div class="logo-upload-row">
+                <input id="qrLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+                <button type="button" class="btn-ghost btn-sm" id="clearLogoBtn">Clear</button>
+              </div>
+              <span class="hint" id="logoFileStatus" style="margin:2px 0 0;"></span>
+            </div>
+
+            <div id="logoTextWrap" class="field" style="margin-bottom:12px;" hidden>
+              <label for="qrLogoText">Monogram / short text (max 6 chars)</label>
+              <input id="qrLogoText" type="text" maxlength="6" placeholder="e.g. HI or CAFE">
+            </div>
+
+            <div id="logoOptionsWrap" hidden>
+              <div class="grid-2-form" style="margin-bottom:6px;">
+                <div class="field">
+                  <label for="qrLogoScale">Logo size (auto-capped for scanning)</label>
+                  <div class="field-range-row">
+                    <input id="qrLogoScale" type="range" min="15" max="34" value="28">
+                    <span class="range-val" id="qrLogoScaleVal">28%</span>
+                  </div>
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <label class="checkbox-inline" style="margin-bottom:8px;"><input id="qrLogoBorder" type="checkbox" checked> Border ring around logo</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Print Card Options -->
+          <details class="utm-details" style="margin-top:16px;">
+            <summary>Print card text &amp; size (optional)</summary>
             <div class="utm-grid">
               <div class="field">
-                <label for="utmSource">utm_source</label>
-                <input id="utmSource" type="text" placeholder="flyer, poster, ig" maxlength="80">
+                <label for="qrHeaderText">Top header</label>
+                <input id="qrHeaderText" type="text" placeholder="e.g. GUEST WI-FI" maxlength="60">
               </div>
               <div class="field">
-                <label for="utmMedium">utm_medium</label>
-                <input id="utmMedium" type="text" placeholder="qr, social, sms" maxlength="80">
+                <label for="qrCaption">Bottom caption</label>
+                <input id="qrCaption" type="text" placeholder="e.g. Scan to view menu" maxlength="80">
               </div>
               <div class="field">
-                <label for="utmCampaign">utm_campaign</label>
-                <input id="utmCampaign" type="text" placeholder="show-slug" maxlength="100">
+                <label for="qrSubCaption">Second line</label>
+                <input id="qrSubCaption" type="text" placeholder="e.g. yourwebsite.com" maxlength="80">
               </div>
               <div class="field">
-                <label for="utmContent">utm_content</label>
-                <input id="utmContent" type="text" placeholder="door-a, bar-card" maxlength="100">
-              </div>
-              <div class="field">
-                <label for="linkExpires">Expires at (optional)</label>
-                <input id="linkExpires" type="datetime-local">
-              </div>
-              <div class="field">
-                <label for="linkTags">Tags (comma-separated)</label>
-                <input id="linkTags" type="text" placeholder="poster, downtown">
+                <label for="qrPrintSize">Card print size</label>
+                <select id="qrPrintSize">
+                  <option value="2">2 in — Table tent</option>
+                  <option value="3" selected>3 in — Handbill / Flyer</option>
+                  <option value="4">4 in — Poster inset</option>
+                  <option value="6">6 in — Door sign</option>
+                </select>
               </div>
             </div>
           </details>
 
-          <div class="form-actions" style="margin-top:16px;">
-            <button type="submit" class="btn-primary" id="createSubmitBtn">Create Tracked Shortlink &amp; QR</button>
-            <button type="button" class="btn-secondary" id="downloadPngBtn">Download PNG</button>
-            <button type="button" class="btn-secondary" id="downloadSvgBtn">Download SVG</button>
+          <div class="form-actions" style="margin-top:16px;" id="dynamicSaveRow" hidden>
+            <button type="submit" class="btn-primary" id="createSubmitBtn">Save Dynamic Link &amp; QR</button>
           </div>
           <p class="status-note" id="createStatus" role="status" aria-live="polite"></p>
 
@@ -160,89 +391,186 @@
           </div>
         </form>
 
-        <aside class="preview-panel" aria-label="Live QR preview">
-          <div class="section-label">Live QR preview</div>
-          <p class="hint" id="previewHint">Encodes your tracked <code>/q/code</code> URL after saving, or your direct URL offline.</p>
+        <aside class="preview-panel" aria-label="Live vector QR preview">
+          <div class="section-label">Live vector preview</div>
           <div class="sample-sheet">
-            <div class="sample-sheet-head" id="createPreviewHead">Set &amp; Signal QR</div>
+            <div class="sample-sheet-head" id="createPreviewHead" hidden></div>
             <div class="sample-label-card">
               <div class="sample-qr-box" id="createQrBox" aria-label="QR preview"></div>
-              <div class="sample-label-code" id="createPreviewCode">setandsignal.com</div>
-              <div class="sample-label-meta" id="createPreviewMeta">Level H error correction</div>
+              <div class="sample-label-code" id="createPreviewCode" hidden></div>
+              <div class="sample-label-meta" id="createPreviewMeta" hidden></div>
             </div>
           </div>
-          <ul class="tips-list">
-            <li><strong>QR vs. link split:</strong> Printed codes encode <code>/q/code</code> while copied URLs share <code>/r/code</code>.</li>
-            <li><strong>Safe hash tags:</strong> Existing <code>#src=…&amp;ref=…</code> fragments stay intact on redirect.</li>
-            <li><strong>Print-safe contrast:</strong> Stick to dark foreground colors on white for reliable phone scans.</li>
-          </ul>
+
+          <div class="safety-strip" id="safetyStrip" aria-live="polite">
+            <span class="safety-pill" id="pillContrast">Contrast: —</span>
+            <span class="safety-pill is-info" id="pillLevel">Level H</span>
+            <span class="safety-pill" id="pillLogo" hidden>Logo: —</span>
+          </div>
+
+          <div class="preview-actions">
+            <button type="button" class="btn-primary btn-sm" id="downloadSvgBtn">Download SVG</button>
+            <button type="button" class="btn-secondary btn-sm" id="downloadPngBtn">Download PNG</button>
+            <button type="button" class="btn-secondary btn-sm" id="printCardBtn">Print Card</button>
+            <button type="button" class="btn-secondary btn-sm" id="printSheet8Btn">Sheet of 8</button>
+          </div>
+
+          <div class="referral-card" id="referralBox">
+            <strong>Printing flyers, menus, or signs?</strong>
+            <p>Want to change the link later or see how many people scan? Dynamic shortlinks &amp; scan counts are included free when you sign in &mdash; provided to the community by Set &amp; Signal.</p>
+            <a href="/auth/hub?next=/" class="btn-primary btn-sm">Get Free Dynamic Links →</a>
+          </div>
         </aside>
       </div>
     </section>
 
-    <!-- TAB 2: SET & SIGNAL CODES -->
-    <section class="tab-panel no-print" id="tab-hub" role="tabpanel" hidden>
-      <div class="intro">
-        <p class="eyebrow">Connected to Set &amp; Signal</p>
-        <h1>Pull events &amp; unique promo reflinks.</h1>
+    <!-- TAB 2: BATCH PRINT SHEETS -->
+    <section class="tab-panel" id="tab-batch" role="tabpanel" hidden>
+      <div class="intro no-print">
+        <p class="eyebrow">Print-shop batch sheets</p>
+        <h1>Cut-ready QR signage for tables, doors &amp; gear.</h1>
         <p class="lead">
-          Read directly from your Set &amp; Signal catalog to mint tracked QR codes, promoter cards, and check-in print sheets without retyping codes.
+          Pick a template, list your rooms or racks, and print clean sheets with automatic page breaks. Works free offline, or sign in to mint tracked dynamic shortlinks for every card.
         </p>
       </div>
 
-      <div id="hubSignInGate" class="empty-card" hidden>
-        <h3>Sign in to browse your Set &amp; Signal catalog</h3>
-        <p class="hint">Connect with Set &amp; Signal Hub SSO to load upcoming events and sync promoter reflinks (`ss_reflinks`).</p>
-        <a href="/auth/hub?next=/" class="btn-primary">Sign in with Set &amp; Signal</a>
-      </div>
-
-      <div id="hubWorkspace" hidden>
-        <div class="subtab-row">
-          <div class="segmented" role="tablist" aria-label="Hub data sources">
-            <button type="button" class="seg-btn active" data-hubtab="events">Events (<code>ss_events</code>)</button>
-            <button type="button" class="seg-btn" data-hubtab="reflinks" id="reflinksTabBtn">Promo Reflinks (<code>ss_reflinks</code>)</button>
-          </div>
-          <div class="hub-source-pill" id="hubSourcePill">Loading…</div>
+      <section class="presets no-print" aria-label="Label templates">
+        <div class="section-label">1. Choose a starting template</div>
+        <div class="preset-grid">
+          <button type="button" class="preset-card active" data-preset="event">
+            <span class="preset-tag">Venues &amp; Rooms</span>
+            <strong>Tables &amp; Rooms</strong>
+            <span class="preset-desc">Check-in doors, tables, counters, and stations grouped by zone.</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="signage">
+            <span class="preset-tag">Lobby &amp; Floor</span>
+            <strong>Lobby &amp; Event Signage</strong>
+            <span class="preset-desc">Large easy-scan markers for entrances, booths, and info points.</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="inventory">
+            <span class="preset-tag">Gear &amp; Storage</span>
+            <strong>Inventory &amp; Gear</strong>
+            <span class="preset-desc">Numbered labels for racks, storage bins, totes, and kits.</span>
+          </button>
         </div>
+      </section>
 
-        <div id="hubEventsPane">
-          <div class="toolbar">
-            <input type="search" id="hubEventSearch" placeholder="Search events by name, venue, code, or date…">
-            <label class="checkbox-inline"><input type="checkbox" id="hubShowArchived"> Show archived</label>
-            <button type="button" class="btn-secondary btn-sm" id="hubRefreshEventsBtn">Refresh</button>
+      <section class="workspace no-print">
+        <form id="batchForm" class="builder-card">
+          <div class="card-head">
+            <span class="section-label">2. Set up your label batch</span>
+            <span class="batch-count" id="batchCount">8 labels · 2 sheets</span>
           </div>
-          <div id="hubEventsList" class="data-list"></div>
-        </div>
 
-        <div id="hubReflinksPane" hidden>
-          <div class="toolbar">
-            <input type="search" id="hubRefSearch" placeholder="Search code, promoter, source, or event…">
-            <select id="hubRefEventFilter">
-              <option value="">All events</option>
-            </select>
-            <button type="button" class="btn-primary btn-sm" id="syncEventReflinksBtn" disabled>Sync All for Event</button>
-            <button type="button" class="btn-secondary btn-sm" id="hubRefreshReflinksBtn">Refresh</button>
+          <div class="field-group">
+            <div class="segmented" role="group" aria-label="Batch tracking mode" style="margin-bottom:12px;">
+              <button type="button" class="seg-btn active" data-batchmode="offline" id="batchModeOffline">Offline Print Labels (Free)</button>
+              <button type="button" class="seg-btn" data-batchmode="tracked" id="batchModeTracked">Tracked Dynamic QR Sheets</button>
+            </div>
+            <label class="checkbox-inline" style="margin-bottom:12px;">
+              <input type="checkbox" id="batchApplyStyle" checked> Apply my QR Designer style (colors, shapes &amp; logo)
+            </label>
+            <div id="batchTrackedFields" hidden>
+              <div class="field" style="margin-bottom:10px;">
+                <label for="batchDestUrl">Destination URL (all cards point here &amp; track per station)</label>
+                <input id="batchDestUrl" type="url" placeholder="https://yourwebsite.com" value="https://yourwebsite.com">
+              </div>
+              <div class="grid-2-form">
+                <div class="field">
+                  <label for="batchEventName">Batch / Event Name</label>
+                  <input id="batchEventName" type="text" placeholder="Front Lobby" value="Front Lobby">
+                </div>
+                <div class="field">
+                  <label for="batchPrefix">Shortlink prefix</label>
+                  <input id="batchPrefix" type="text" placeholder="lobby" value="lobby">
+                </div>
+              </div>
+              <input id="batchEventId" type="hidden" value="">
+              <p class="hint" id="batchTrackedHint" style="margin:6px 0 0;">Each label mints a unique tracked <code>/q/code</code> shortlink (max 100 per batch).</p>
+            </div>
+            <div id="batchOfflineNameWrap" class="field">
+              <label for="batchOfflineName">Sheet label / batch name</label>
+              <input id="batchOfflineName" type="text" placeholder="Front Lobby" value="Front Lobby">
+            </div>
           </div>
-          <p class="status-note" id="hubRefStatus" role="status" aria-live="polite" style="margin:0 0 12px;"></p>
-          <div id="hubReflinksList" class="data-list"></div>
+
+          <fieldset class="field-group">
+            <div class="group-head">
+              <legend id="areaGroupTitle">Zones or Rooms</legend>
+              <button type="button" class="btn-ghost" id="addArea">+ Add zone</button>
+            </div>
+            <p class="hint" id="areaHint">Each zone prints on its own sheet with a heading at the top.</p>
+            <div id="areaInputs" class="row-list"></div>
+          </fieldset>
+
+          <div class="options-row">
+            <div class="field field-count">
+              <label for="labelsPerZone" id="countLabel">Stations per zone</label>
+              <input id="labelsPerZone" type="number" min="1" max="100" value="4" required>
+            </div>
+            <div class="field field-size">
+              <label for="labelSize">Label density</label>
+              <select id="labelSize">
+                <option value="standard" selected>Standard (3 per row print)</option>
+                <option value="compact">Compact (4 per row print)</option>
+                <option value="large">Large (2 per row print signage)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn-primary" id="batchSubmitBtn">Generate Printable Sheets</button>
+            <button type="button" class="btn-secondary" id="printSheetsBtn">Print Sheets</button>
+            <button type="button" class="btn-text" id="clearSheetsBtn">Clear</button>
+          </div>
+          <p class="status-note" id="batchStatus" role="status" aria-live="polite"></p>
+        </form>
+
+        <aside class="preview-panel" aria-label="Sample sheet preview">
+          <div class="section-label">Instant label preview</div>
+          <p class="hint">First card in your next printable sheet.</p>
+          <div class="sample-sheet">
+            <div class="sample-sheet-head" id="previewSheetHead">Main Floor · Front Lobby</div>
+            <div class="sample-label-card">
+              <div class="sample-qr-box" id="sampleQr" aria-hidden="true"></div>
+              <div class="sample-label-code" id="previewLabelCode">MF-001 · Front Lobby</div>
+              <div class="sample-label-meta" id="previewLabelMeta">Offline JSON label</div>
+            </div>
+          </div>
+          <ul class="tips-list">
+            <li><strong>Clean page breaks:</strong> each zone starts at the top of a fresh printed page.</li>
+            <li><strong>Scannable margins:</strong> dashed cut guides keep generous quiet zones around every code.</li>
+            <li><strong>Live re-routing:</strong> sign in to mint tracked sheets you can redirect anytime.</li>
+          </ul>
+        </aside>
+      </section>
+
+      <section class="output-section" aria-label="Generated printable QR label sheets">
+        <div class="output-bar no-print" id="outputBar" hidden>
+          <div>
+            <strong id="outputSummary">Your sheets are ready to print.</strong>
+            <span class="hint">Turn off browser headers and footers in your print dialog for borderless sheets.</span>
+          </div>
+          <button type="button" class="btn-primary btn-sm" id="printTopBtn">Print Now</button>
         </div>
-      </div>
+        <div id="qrCodes" class="sheet-stack size-standard"></div>
+      </section>
     </section>
 
-    <!-- TAB 3: LINKS & ANALYTICS -->
+    <!-- TAB 3: MY LINKS & SCANS -->
     <section class="tab-panel no-print" id="tab-analytics" role="tabpanel" hidden>
       <div class="intro">
-        <p class="eyebrow">Metrics &amp; link management</p>
-        <h1>Links &amp; Scan Analytics</h1>
+        <p class="eyebrow">Editable links &amp; scan counts</p>
+        <h1>My Links &amp; Scans</h1>
         <p class="lead">
           Track human scans vs. bot link previews, compare printed QR scans against copied shortlink clicks, and edit destinations live without reprinting.
         </p>
       </div>
 
       <div id="analyticsSignInGate" class="empty-card" hidden>
-        <h3>Sign in to view saved shortlinks &amp; analytics</h3>
-        <p class="hint">Sign in with Set &amp; Signal to manage dynamic links, inspect daily scan curves, and export CSV reports.</p>
-        <a href="/auth/hub?next=/" class="btn-primary">Sign in with Set &amp; Signal</a>
+        <h3>Unlock free editable links &amp; scan analytics</h3>
+        <p class="hint">Create a free account to redirect printed QR codes anytime, split QR scans from shared shortlink clicks, filter bots automatically, and export CSV reports.</p>
+        <a href="/auth/hub?next=/" class="btn-primary">Sign in / Create Free Account</a>
       </div>
 
       <div id="analyticsWorkspace" hidden>
@@ -297,7 +625,7 @@
           <select id="linksSourceFilter">
             <option value="">All sources</option>
             <option value="custom">Custom</option>
-            <option value="ss_event">Set &amp; Signal Event</option>
+            <option value="ss_event">Event</option>
             <option value="ss_reflink">Promo Reflink</option>
             <option value="batch_station">Batch Sheet</option>
           </select>
@@ -320,7 +648,6 @@
           </table>
         </div>
 
-        <!-- Detail Drawer / Panel -->
         <div id="linkDetailPanel" class="detail-panel" hidden>
           <div class="card-head">
             <div>
@@ -385,130 +712,53 @@
       </div>
     </section>
 
-    <!-- TAB 4: BATCH PRINT SHEETS -->
-    <section class="tab-panel" id="tab-batch" role="tabpanel" hidden>
-      <div class="intro no-print">
-        <p class="eyebrow">Print-shop batch sheets</p>
-        <h1>Cut-ready QR signage for live events &amp; gear.</h1>
+    <!-- TAB 4: EVENTS & REFLINKS (Shown only when signed in) -->
+    <section class="tab-panel no-print" id="tab-hub" role="tabpanel" hidden>
+      <div class="intro">
+        <p class="eyebrow">Connected catalog</p>
+        <h1>Pull events &amp; unique promo reflinks.</h1>
         <p class="lead">
-          Choose a Set &amp; Signal template, list your zones or flight cases, and print clean sheets with automatic page breaks. Sign in to mint tracked dynamic shortlinks for every card.
+          Read directly from your connected event catalog to mint tracked QR codes, promoter cards, and check-in print sheets without retyping codes.
         </p>
       </div>
 
-      <section class="presets no-print" aria-label="Label templates">
-        <div class="section-label">1. Choose a starting template</div>
-        <div class="preset-grid">
-          <button type="button" class="preset-card active" data-preset="event">
-            <span class="preset-tag">Venues &amp; Shows</span>
-            <strong>Event Tables &amp; Doors</strong>
-            <span class="preset-desc">Check-in doors, VIP tables, bar cards, and stage stations grouped by zone.</span>
-          </button>
-          <button type="button" class="preset-card" data-preset="signage">
-            <span class="preset-tag">Lobby &amp; Floor</span>
-            <strong>Venue Check-In &amp; Signage</strong>
-            <span class="preset-desc">Large easy-scan markers for entrances, merch tables, and green rooms.</span>
-          </button>
-          <button type="button" class="preset-card" data-preset="inventory">
-            <span class="preset-tag">Gear &amp; Production</span>
-            <strong>AV Gear &amp; Flight Cases</strong>
-            <span class="preset-desc">Numbered labels for audio racks, lighting totes, and road kits.</span>
-          </button>
+      <div id="hubSignInGate" class="empty-card" hidden>
+        <h3>Sign in to browse your event catalog</h3>
+        <p class="hint">Connect with Set &amp; Signal to load upcoming events and sync promoter reflinks.</p>
+        <a href="/auth/hub?next=/" class="btn-primary">Free Dynamic Links</a>
+      </div>
+
+      <div id="hubWorkspace" hidden>
+        <div class="subtab-row">
+          <div class="segmented" role="tablist" aria-label="Catalog sources">
+            <button type="button" class="seg-btn active" data-hubtab="events">Events (<code>ss_events</code>)</button>
+            <button type="button" class="seg-btn" data-hubtab="reflinks" id="reflinksTabBtn">Promo Reflinks (<code>ss_reflinks</code>)</button>
+          </div>
+          <div class="hub-source-pill" id="hubSourcePill">Loading…</div>
         </div>
-      </section>
 
-      <section class="workspace no-print">
-        <form id="batchForm" class="builder-card">
-          <div class="card-head">
-            <span class="section-label">2. Set up your label batch</span>
-            <span class="batch-count" id="batchCount">16 labels · 2 sheets</span>
+        <div id="hubEventsPane">
+          <div class="toolbar">
+            <input type="search" id="hubEventSearch" placeholder="Search events by name, venue, code, or date…">
+            <label class="checkbox-inline"><input type="checkbox" id="hubShowArchived"> Show archived</label>
+            <button type="button" class="btn-secondary btn-sm" id="hubRefreshEventsBtn">Refresh</button>
           </div>
-
-          <div class="field-group">
-            <div class="segmented" role="group" aria-label="Batch tracking mode" style="margin-bottom:12px;">
-              <button type="button" class="seg-btn active" data-batchmode="tracked" id="batchModeTracked">Tracked Dynamic QR Sheets</button>
-              <button type="button" class="seg-btn" data-batchmode="offline" id="batchModeOffline">Offline Print Labels</button>
-            </div>
-            <div id="batchTrackedFields">
-              <div class="field" style="margin-bottom:10px;">
-                <label for="batchDestUrl">Destination URL (all cards point here &amp; track per station)</label>
-                <input id="batchDestUrl" type="url" placeholder="https://setandsignal.com/..." value="https://setandsignal.com">
-              </div>
-              <div class="grid-2-form">
-                <div class="field">
-                  <label for="batchEventName">Event / Batch Name</label>
-                  <input id="batchEventName" type="text" placeholder="Saturday Showcase" value="Saturday Showcase">
-                </div>
-                <div class="field">
-                  <label for="batchPrefix">Shortlink prefix</label>
-                  <input id="batchPrefix" type="text" placeholder="sat-show" value="sat">
-                </div>
-              </div>
-              <input id="batchEventId" type="hidden" value="">
-              <p class="hint" id="batchTrackedHint" style="margin:6px 0 0;">Each label mints a unique tracked <code>/q/code</code> shortlink (max 100 per batch).</p>
-            </div>
-          </div>
-
-          <fieldset class="field-group">
-            <div class="group-head">
-              <legend id="areaGroupTitle">Zones or Rooms</legend>
-              <button type="button" class="btn-ghost" id="addArea">+ Add zone</button>
-            </div>
-            <p class="hint" id="areaHint">Each zone prints on its own sheet with a heading at the top.</p>
-            <div id="areaInputs" class="row-list"></div>
-          </fieldset>
-
-          <div class="options-row">
-            <div class="field field-count">
-              <label for="labelsPerZone" id="countLabel">Stations per zone</label>
-              <input type="number" id="labelsPerZone" min="1" max="100" value="4" required>
-            </div>
-            <div class="field field-size">
-              <label for="labelSize">Label density</label>
-              <select id="labelSize">
-                <option value="standard" selected>Standard (3 per row print)</option>
-                <option value="compact">Compact (4 per row print)</option>
-                <option value="large">Large (2 per row print signage)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-actions">
-            <button type="submit" class="btn-primary" id="batchSubmitBtn">Generate Printable Sheets</button>
-            <button type="button" class="btn-secondary" id="printSheetsBtn">Print Sheets</button>
-            <button type="button" class="btn-text" id="clearSheetsBtn">Clear</button>
-          </div>
-          <p class="status-note" id="batchStatus" role="status" aria-live="polite"></p>
-        </form>
-
-        <aside class="preview-panel" aria-label="Sample sheet preview">
-          <div class="section-label">Instant label preview</div>
-          <p class="hint">First card in your next printable sheet.</p>
-          <div class="sample-sheet">
-            <div class="sample-sheet-head" id="previewSheetHead">Main Floor · Saturday Showcase</div>
-            <div class="sample-label-card">
-              <div class="sample-qr-box" id="sampleQr" aria-hidden="true"></div>
-              <div class="sample-label-code" id="previewLabelCode">MF-001 · Saturday Showcase</div>
-              <div class="sample-label-meta" id="previewLabelMeta">Tracked /q/sat-mf-001</div>
-            </div>
-          </div>
-          <ul class="tips-list">
-            <li><strong>Clean page breaks:</strong> each zone starts at the top of a fresh printed page.</li>
-            <li><strong>Scannable margins:</strong> dashed cut guides keep generous quiet zones around every square.</li>
-            <li><strong>Live re-routing:</strong> tracked sheets can be redirected anytime from Links &amp; Analytics.</li>
-          </ul>
-        </aside>
-      </section>
-
-      <section class="output-section" aria-label="Generated printable QR label sheets">
-        <div class="output-bar no-print" id="outputBar" hidden>
-          <div>
-            <strong id="outputSummary">Your sheets are ready to print.</strong>
-            <span class="hint">Turn off browser headers and footers in your print dialog for borderless sheets.</span>
-          </div>
-          <button type="button" class="btn-primary btn-sm" id="printTopBtn">Print Now</button>
+          <div id="hubEventsList" class="data-list"></div>
         </div>
-        <div id="qrCodes" class="sheet-stack size-standard"></div>
-      </section>
+
+        <div id="hubReflinksPane" hidden>
+          <div class="toolbar">
+            <input type="search" id="hubRefSearch" placeholder="Search code, promoter, source, or event…">
+            <select id="hubRefEventFilter">
+              <option value="">All events</option>
+            </select>
+            <button type="button" class="btn-primary btn-sm" id="syncEventReflinksBtn" disabled>Sync All for Event</button>
+            <button type="button" class="btn-secondary btn-sm" id="hubRefreshReflinksBtn">Refresh</button>
+          </div>
+          <p class="status-note" id="hubRefStatus" role="status" aria-live="polite" style="margin:0 0 12px;"></p>
+          <div id="hubReflinksList" class="data-list"></div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -563,15 +813,17 @@
 
   <footer class="site-footer no-print">
     <div class="wrap footer-inner">
-      <span>Set &amp; Signal QR &amp; Shortlinks · Part of the <a href="https://setandsignal.com/apps">Set &amp; Signal</a> toolkit</span>
+      <span>QR Studio — Free community QR &amp; print sheet tool, provided by <a href="https://setandsignal.com/apps">Set &amp; Signal</a></span>
       <span class="footer-links">
         <a href="/about">How it works</a>
-        <a href="https://setandsignal.com/apps">All tools</a>
+        <a href="/pricing">Pricing</a>
+        <a href="https://setandsignal.com/apps">More tools</a>
       </span>
     </div>
   </footer>
 
-  <script src="easy.qrcode.min.js"></script>
+  <script src="qrcode-generator.js"></script>
+  <script src="qr-engine.js"></script>
   <script src="app.js"></script>
 </body>
 

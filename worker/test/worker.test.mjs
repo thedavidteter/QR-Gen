@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import worker, { checkPlatformAdminAuth } from '../src/index.ts';
 import { signSession } from '../src/auth.ts';
 import { buildRedirectUrl, validateDestinationUrl, validateSlug } from '../src/security.ts';
@@ -157,6 +158,7 @@ function makeEnv(overrides = {}, opts = {}) {
   const staticFiles = {
     '/index.html': readFileSync(resolve(ROOT, 'index.html'), 'utf8'),
     '/about.html': readFileSync(resolve(ROOT, 'about.html'), 'utf8'),
+    '/pricing.html': readFileSync(resolve(ROOT, 'pricing.html'), 'utf8'),
   };
   const db = opts.withDb ? makeMockD1(MIGRATION_0001) : undefined;
   const hubDb = opts.withHubDb ? makeHubDb() : undefined;
@@ -268,6 +270,10 @@ test('GET /health and /api/contract reflect D1+KV studio mode', async () => {
   assert.equal(cBody.endpoints.shortlink, '/r/:code');
   assert.equal(cBody.endpoints.qrRedirect, '/q/:code');
   assert.equal(cBody.endpoints.hubReflinks, '/api/hub/reflinks');
+  assert.equal(cBody.name, 'QR Studio — Free QR Codes & Dynamic Shortlinks');
+  assert.equal(cBody.capabilities.includes('styled-vector-qr'), true);
+  assert.equal(cBody.capabilities.includes('custom-logo-qr'), true);
+  assert.equal(cBody.capabilities.includes('contrast-guard'), true);
   assert.equal((await worker.fetch(new Request('https://qr.setandsignal.com/api/contract', { method: 'OPTIONS' }), env)).status, 204);
 });
 
@@ -649,4 +655,231 @@ test('Secrets Store dual-read authenticates /_platform/summary and /api/links wi
     (await worker.fetch(new Request('https://qr.setandsignal.com/_platform/summary', { headers: { Authorization: 'Bearer legacy-tok' } }), fallbackEnv)).status,
     200,
   );
+});
+
+function loadQrEngine() {
+  const ctx = vm.createContext({
+    console,
+    Math,
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    encodeURIComponent,
+    decodeURIComponent,
+    JSON,
+  });
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  vm.runInContext(readFileSync(resolve(ROOT, 'qrcode-generator.js'), 'utf8'), ctx);
+  vm.runInContext(readFileSync(resolve(ROOT, 'qr-engine.js'), 'utf8'), ctx);
+  return ctx.QREngine;
+}
+
+test('qr-engine renders all module/eye shapes, guards contrast, caps logo area, escapes text, and validates images', () => {
+  const QREngine = loadQrEngine();
+  assert.ok(QREngine);
+
+  // All 5 module styles x 3 eye styles render valid SVGs
+  for (const moduleStyle of ['rounded', 'square', 'dots', 'soft-square', 'diamond-dots']) {
+    for (const eyeStyle of ['rounded', 'square', 'pill']) {
+      const res = QREngine.renderQrSvg('https://example.com/menu', {
+        moduleStyle,
+        eyeStyle,
+        eyeAccent: true,
+        colorDark: '#16181a',
+        colorAccent: '#1b4f8c',
+        accentMix: 0.6,
+      });
+      assert.equal(res.ok, true, `${moduleStyle}/${eyeStyle} should render`);
+      assert.match(res.svg, /^<svg\b[\s\S]*<\/svg>$/);
+      assert.equal(res.scannable, true);
+    }
+  }
+
+  // Contrast guard clamps low-contrast gradient accent back toward ink (>= 4.5:1)
+  const lowContrast = QREngine.renderQrSvg('https://example.com', {
+    colorDark: '#16181a',
+    colorAccent: '#eeeeee',
+    colorLight: '#ffffff',
+    accentMix: 1,
+    contrastGuard: true,
+  });
+  assert.equal(lowContrast.ok, true);
+  assert.equal(lowContrast.minContrast >= 4.5, true);
+  assert.equal(lowContrast.scannable, true);
+  assert.equal(QREngine.contrastRatio(lowContrast.effectiveAccent, '#ffffff') >= 4.5, true);
+
+  // Logo area cap clamps cover <= 0.16 even when caller requests 0.9
+  for (const logoShape of ['diamond', 'circle', 'rounded']) {
+    const logoRes = QREngine.renderQrSvg('https://example.com/brand', {
+      logoMode: 'text',
+      logoText: 'CAFE',
+      logoShape,
+      logoScale: 0.9,
+      level: 'L', // must upgrade to H automatically when logo is active
+    });
+    assert.equal(logoRes.ok, true);
+    assert.equal(logoRes.level, 'H');
+    assert.equal(logoRes.cover <= 0.16, true, `${logoShape} cover ${logoRes.cover} exceeds 0.16`);
+  }
+
+  // Text logo escapes XML characters
+  const escaped = QREngine.renderQrSvg('https://example.com', {
+    logoMode: 'text',
+    logoText: '<A&B>',
+  });
+  assert.equal(escaped.ok, true);
+  assert.equal(escaped.svg.includes('&lt;A&amp;B&gt;'), true);
+  assert.equal(escaped.svg.includes('<A&B>'), false);
+
+  // Image logo allows valid base64 data URI and rejects javascript:/https:// URLs
+  const pngDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const okImg = QREngine.renderQrSvg('https://example.com', {
+    logoMode: 'image',
+    logoImageDataUrl: pngDataUrl,
+  });
+  assert.equal(okImg.ok, true);
+  assert.equal(okImg.logoActive, true);
+  assert.equal(okImg.svg.includes('<image href="' + pngDataUrl + '"'), true);
+
+  for (const badUrl of ['javascript:alert(1)', 'https://evil.example/x.png', 'data:image/svg+xml;base64,PHN2Zz4=']) {
+    const badImg = QREngine.renderQrSvg('https://example.com', {
+      logoMode: 'image',
+      logoImageDataUrl: badUrl,
+    });
+    assert.equal(badImg.logoActive, false);
+    assert.equal(badImg.svg.includes('<image'), false);
+  }
+
+  // Wi-Fi payload escaping
+  const wifi = QREngine.buildPayload('wifi', {
+    ssid: 'Cafe;Guest:1',
+    encryption: 'WPA',
+    password: 'p\\a,ss',
+    hidden: true,
+  });
+  assert.equal(wifi, 'WIFI:T:WPA;S:Cafe\\;Guest\\:1;P:p\\\\a\\,ss;H:true;;');
+
+  // Print documents (1-up and 8-up) omit forced Set & Signal lockup
+  const oneUp = QREngine.buildPrintDocumentHtml({
+    title: 'Guest Wi-Fi',
+    svg: okImg.svg,
+    headerText: 'GUEST WI-FI',
+    caption: 'Scan to connect',
+    sizeInches: 3,
+    sheetOf8: false,
+  });
+  assert.equal(oneUp.includes('GUEST WI-FI'), true);
+  assert.equal(/Set\s*&amp;\s*Signal/i.test(oneUp), false);
+  const eightUp = QREngine.buildPrintDocumentHtml({
+    title: 'Table Card',
+    svg: okImg.svg,
+    caption: 'Table Menu',
+    sheetOf8: true,
+  });
+  assert.equal((eightUp.match(/class="qcard"/g) || []).length, 8);
+});
+
+test('POST /api/links and PATCH /api/links/:id persist expanded qrStyle and strip unsafe values', async () => {
+  const { env } = makeEnv({ PLATFORM_ADMIN_TOKEN: 'op-tok' }, { withDb: true, withKv: true });
+  const headers = { Authorization: 'Bearer op-tok', 'content-type': 'application/json' };
+
+  const createRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        destinationUrl: 'https://example.com/menu',
+        title: 'Menu Flyer',
+        slug: 'menu1',
+        qrStyle: {
+          colorDark: '#123A68',
+          colorAccent: '#2B77C9',
+          colorLight: 'not-a-hex',
+          accentMix: 1.8,
+          transparentBg: true,
+          eyeAccent: true,
+          logoBorder: false,
+          contrastGuard: true,
+          moduleStyle: 'dots',
+          eyeStyle: 'pill',
+          logoMode: 'image',
+          logoImageDataUrl: 'data:image/png;base64,AAAA',
+          logoShape: 'circle',
+          logoText: 'MENU12345',
+          logoScale: 0.9,
+          headerText: '  OPEN DAILY  ',
+          caption: 'Scan for menu',
+          subCaption: 'example.com/menu',
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(createRes.status, 201);
+  const created = (await createRes.json()).link;
+  assert.equal(created.qrStyle.colorDark, '#123a68');
+  assert.equal(created.qrStyle.colorAccent, '#2b77c9');
+  assert.equal(created.qrStyle.colorLight, undefined);
+  assert.equal(created.qrStyle.accentMix, 1);
+  assert.equal(created.qrStyle.transparentBg, true);
+  assert.equal(created.qrStyle.eyeAccent, true);
+  assert.equal(created.qrStyle.logoBorder, false);
+  assert.equal(created.qrStyle.contrastGuard, true);
+  assert.equal(created.qrStyle.moduleStyle, 'dots');
+  assert.equal(created.qrStyle.eyeStyle, 'pill');
+  assert.equal(created.qrStyle.logoMode, undefined);
+  assert.equal(created.qrStyle.logoImageDataUrl, undefined);
+  assert.equal(created.qrStyle.logoShape, 'circle');
+  assert.equal(created.qrStyle.logoText, 'MENU12');
+  assert.equal(created.qrStyle.logoScale, 0.34);
+  assert.equal(created.qrStyle.headerText, 'OPEN DAILY');
+  assert.equal(created.qrStyle.caption, 'Scan for menu');
+  assert.equal(created.qrStyle.subCaption, 'example.com/menu');
+
+  const patchRes = await worker.fetch(
+    new Request(`https://qr.setandsignal.com/api/links/${created.id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({
+        qrStyle: {
+          colorDark: '#16181a',
+          moduleStyle: 'rounded',
+          eyeStyle: 'square',
+          logoMode: 'text',
+          logoText: 'HI',
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(patchRes.status, 200);
+  const patched = (await patchRes.json()).link;
+  assert.equal(patched.qrStyle.moduleStyle, 'rounded');
+  assert.equal(patched.qrStyle.eyeStyle, 'square');
+  assert.equal(patched.qrStyle.logoMode, 'text');
+  assert.equal(patched.qrStyle.logoText, 'HI');
+});
+
+test('Community-first index.html, script-free about.html and pricing.html avoid heavy hub branding', async () => {
+  const { env } = makeEnv();
+  const homeHtml = await (await worker.fetch(new Request('https://qr.setandsignal.com/'), env)).text();
+  assert.match(homeHtml, /<title>QR Studio\b/);
+  assert.equal(/<h1>[^<]*Set\s*&amp;\s*Signal/i.test(homeHtml), false);
+  assert.equal(homeHtml.includes('qrcode-generator.js'), true);
+  assert.equal(homeHtml.includes('qr-engine.js'), true);
+  assert.equal(homeHtml.includes('easy.qrcode.min.js'), false);
+
+  for (const path of ['/about', '/pricing']) {
+    const res = await worker.fetch(new Request(`https://qr.setandsignal.com${path}`), env);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.equal(/<script\b/i.test(html), false, `${path} must be script-free`);
+    assert.equal(/caring transitions|estate sale|oak street/i.test(html), false);
+    assert.match(html, /QR Studio/);
+    assert.match(html, /https:\/\/setandsignal\.com\/apps/);
+  }
 });
