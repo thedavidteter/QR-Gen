@@ -4,48 +4,185 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>QR Code Generator</title>
+  <title>Batch Printable QR Label Maker</title>
+  <meta name="description" content="Create print-ready sheets of numbered QR labels for estate-sale lots, event tables, check-in doors, and equipment bins right in your browser.">
   <link rel="stylesheet" href="qr.css">
 </head>
 
 <body>
-  <h1>Caring Transtions QR Code Generator</h1>
-  <div>
-    <form id="qrCodeForm">
-      <div id="areaInputs">
-        <h3>Area</h3>
-        <div class="area-row">
-          <label>Name:</label>
-          <input type="text" class="areaName" required>
-          <label>Code:</label>
-          <input type="text" class="locationCode" required>
-        </div>
-      </div>
-      <button type="button" id="addArea">+ Add Area</button>
-      <br>
-      <div id="saleInputs">
-        <h3>Sale</h3>
-        <div class="sale-row">
-          <label>Name:</label>
-          <input type="text" class="saleName" required>
-          <label>ID:</label>
-          <input type="text" class="saleID" required>
-        </div>
-      </div>
-      <button type="button" id="addSale">+ Add Sale</button>
-      <br>
-      <label for="lotsPerRoom">Generate lots per room:</label>
-      <input type="number" id="lotsPerRoom" required>
-      <br>
-      <button type="submit">Generate QR Codes</button>
-    </form>
-    <div id="qrCodes"></div>
+  <header class="site-header no-print">
+    <div class="wrap header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </span>
+        <span class="brand-text">
+          <strong>QR Label Maker</strong>
+          <small>Batch printable sheets</small>
+        </span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <span class="preview-pill">Free Founding Preview</span>
+        <a href="/about">How it works</a>
+        <a href="https://setandsignal.com/apps">More tools</a>
+      </nav>
+    </div>
+  </header>
 
-  </div>
-  <div id="qrCodes"></div>
+  <main class="wrap page-main">
+    <section class="intro no-print">
+      <p class="eyebrow">Print-shop batch sheets</p>
+      <h1>Numbered QR labels, ready for the printer.</h1>
+      <p class="lead">
+        Pick a template, list your rooms or stations, and print crisp, cut-ready label sheets straight from your browser. Nothing to install, no account required, and your lists stay on your device.
+      </p>
+    </section>
+
+    <section class="presets no-print" aria-label="Label templates">
+      <div class="section-label">1. Choose a starting template</div>
+      <div class="preset-grid">
+        <button type="button" class="preset-card active" data-preset="estate">
+          <span class="preset-tag">Estate &amp; Moving</span>
+          <strong>Estate Sale Lots</strong>
+          <span class="preset-desc">Group numbered lot tags by room or area for fast tagging and pickup.</span>
+        </button>
+        <button type="button" class="preset-card" data-preset="event">
+          <span class="preset-tag">Venues &amp; Shows</span>
+          <strong>Event Tables &amp; Doors</strong>
+          <span class="preset-desc">Print check-in markers for doors, VIP tables, bars, and stage stations.</span>
+        </button>
+        <button type="button" class="preset-card" data-preset="inventory">
+          <span class="preset-tag">Gear &amp; Storage</span>
+          <strong>Equipment &amp; Inventory</strong>
+          <span class="preset-desc">Label shelves, flight cases, bins, and loaner gear across storage rooms.</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="workspace no-print">
+      <form id="qrCodeForm" class="builder-card">
+        <div class="card-head">
+          <span class="section-label">2. Set up your label batch</span>
+          <span class="batch-count" id="batchCount">12 labels · 2 sheets</span>
+        </div>
+
+        <fieldset class="field-group">
+          <div class="group-head">
+            <legend id="areaGroupTitle">Rooms or Areas</legend>
+            <button type="button" class="btn-ghost" id="addArea">+ Add area</button>
+          </div>
+          <p class="hint" id="areaHint">Each area prints on its own sheet with a heading at the top.</p>
+          <div id="areaInputs" class="row-list">
+            <div class="item-row area-row">
+              <div class="field">
+                <label for="areaName-0">Area name</label>
+                <input id="areaName-0" type="text" class="areaName" value="Living Room" placeholder="e.g. Living Room" required>
+              </div>
+              <div class="field field-code">
+                <label for="locationCode-0">Short code</label>
+                <input id="locationCode-0" type="text" class="locationCode" value="LR" placeholder="e.g. LR" required>
+              </div>
+            </div>
+            <div class="item-row area-row">
+              <div class="field">
+                <label for="areaName-1">Area name</label>
+                <input id="areaName-1" type="text" class="areaName" value="Kitchen" placeholder="e.g. Kitchen" required>
+              </div>
+              <div class="field field-code">
+                <label for="locationCode-1">Short code</label>
+                <input id="locationCode-1" type="text" class="locationCode" value="KT" placeholder="e.g. KT" required>
+              </div>
+              <button type="button" class="btn-remove removeArea" aria-label="Remove area">Remove</button>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="field-group">
+          <div class="group-head">
+            <legend id="saleGroupTitle">Sale or Event</legend>
+            <button type="button" class="btn-ghost" id="addSale">+ Add sale</button>
+          </div>
+          <p class="hint" id="saleHint">Give this batch a short label so tags from different jobs never get mixed up.</p>
+          <div id="saleInputs" class="row-list">
+            <div class="item-row sale-row">
+              <div class="field">
+                <label for="saleName-0">Name</label>
+                <input id="saleName-0" type="text" class="saleName" value="Oak Street Sale" placeholder="e.g. Oak Street Sale" required>
+              </div>
+              <div class="field field-code">
+                <label for="saleID-0">Short code</label>
+                <input id="saleID-0" type="text" class="saleID" value="OAK" placeholder="e.g. OAK" required>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="options-row">
+          <div class="field field-count">
+            <label for="lotsPerRoom" id="countLabel">Lots per room</label>
+            <input type="number" id="lotsPerRoom" min="1" max="500" value="6" required>
+          </div>
+          <div class="field field-size">
+            <label for="labelSize">Label density</label>
+            <select id="labelSize">
+              <option value="standard" selected>Standard (12 per row on wide screens, 3 per row print)</option>
+              <option value="compact">Compact (smaller tags, 4 per row print)</option>
+              <option value="large">Large (easy-read signage, 2 per row print)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">Generate Printable Sheets</button>
+          <button type="button" class="btn-secondary" id="printSheetsBtn">Print Sheets</button>
+          <button type="button" class="btn-text" id="clearSheetsBtn">Clear</button>
+        </div>
+        <p class="status-note" id="statusNote" role="status" aria-live="polite"></p>
+      </form>
+
+      <aside class="preview-panel" aria-label="Sample label preview">
+        <div class="section-label">Instant label preview</div>
+        <p class="hint">First tag in your next sheet, styled with clean cut guides.</p>
+        <div class="sample-sheet">
+          <div class="sample-sheet-head" id="previewSheetHead">Living Room · Oak Street Sale</div>
+          <div class="sample-label-card">
+            <div class="sample-qr-box" id="sampleQr" aria-hidden="true"></div>
+            <div class="sample-label-code" id="previewLabelCode">LR-001-Oak Street Sale</div>
+            <div class="sample-label-meta" id="previewLabelMeta">OAK · Item 001</div>
+          </div>
+        </div>
+        <ul class="tips-list">
+          <li><strong>Clean page breaks:</strong> each area starts at the top of a fresh page when printed.</li>
+          <li><strong>Scuff-tolerant squares:</strong> labels print with high contrast and generous white margins for quick phone scans.</li>
+          <li><strong>Private by design:</strong> your room lists and tag names stay right here in your browser tab.</li>
+        </ul>
+      </aside>
+    </section>
+
+    <section class="output-section" aria-label="Generated printable QR label sheets">
+      <div class="output-bar no-print" id="outputBar" hidden>
+        <div>
+          <strong id="outputSummary">Your sheets are ready to print.</strong>
+          <span class="hint">Tip: turn off browser headers and footers in your print dialog for borderless label sheets.</span>
+        </div>
+        <button type="button" class="btn-primary btn-sm" id="printTopBtn">Print Now</button>
+      </div>
+      <div id="qrCodes" class="sheet-stack size-standard"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer no-print">
+    <div class="wrap footer-inner">
+      <span>QR Label Maker · Part of the <a href="https://setandsignal.com/apps">Set &amp; Signal</a> collection</span>
+      <span class="footer-links">
+        <a href="/about">How it works</a>
+        <a href="https://setandsignal.com/apps">All tools</a>
+      </span>
+    </div>
+  </footer>
+
   <script src="easy.qrcode.min.js"></script>
   <script src="generate-qr-codes.js"></script>
 </body>
 
 </html>
-
