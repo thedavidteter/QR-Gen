@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR-Gen — Pricing</title>
+<meta name="description" content="Simple, predictable pricing for QR-Gen — part of Set &amp; Signal.">
+<style>
+:root{--bg:#0d1014;--panel:#151a22;--line:#26303d;--ink:#f4f4f1;--soft:#c4cad4;--mute:#8993a3;--accent:#2ca39b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+a{color:var(--accent);text-decoration:none}
+.wrap{max-width:980px;margin:0 auto;padding:0 22px 56px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--line);margin-bottom:36px}
+.brand{font-weight:700;color:var(--ink)}
+nav{display:flex;flex-wrap:wrap;gap:16px;font-size:14px}
+nav a{color:var(--soft)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+h1{font-size:clamp(30px,5vw,44px);margin:0 0 12px;line-height:1.1}
+.lead{color:var(--soft);font-size:18px;max-width:62ch;margin:0 0 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:28px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.card.featured{border-color:var(--accent)}
+.card h2{margin:0;font-size:20px}
+.card p{margin:0;color:var(--soft);font-size:14px}
+.price{font-size:28px;font-weight:700}
+.price span{font-size:14px;color:var(--mute);font-weight:500}
+ul{margin:6px 0 0;padding-left:18px;color:var(--soft);font-size:14px;line-height:1.65}
+.btn{display:inline-block;margin-top:auto;padding:10px 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:600;text-align:center;font-size:14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#041514}
+.note{color:var(--mute);font-size:14px}
+footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;color:var(--mute);font-size:13px}
+footer div{display:flex;flex-wrap:wrap;gap:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/about">QR-Gen</a>
+    <nav aria-label="Primary"><a href="/about">About</a><a href="/pricing">Pricing</a><a href="/">Open App</a><a href="https://setandsignal.com/apps">All Apps</a></nav>
+  </header>
+  <main>
+    <div class="eyebrow">Simple Pricing</div>
+    <h1>Start free. Upgrade only when your room grows.</h1>
+    <p class="lead">Batch printable QR labels for doors, tables, Wi-Fi cards, estate lots, and equipment racks — free forever in the browser.</p>
+    <section class="grid" aria-label="Plans">
+      <article class="card featured">
+        <h2>Free Forever</h2>
+        <div class="price">$0<span> forever</span></div>
+        <p>Run batches straight in your browser with no account required.</p>
+        <ul><li>Unlimited numbered QR labels</li><li>Print-ready sheets & sizing</li><li>Zero tracking, zero watermarks</li></ul>
+        <a class="btn primary" href="/">Open QR-Gen</a>
+      </article>
+      <article class="card">
+        <h2>Set &amp; Signal Suite</h2>
+        <div class="price">$49<span> / month (optional)</span></div>
+        <p>Pair QR labels with ticketing, photo booths, and live rooms.</p>
+        <ul><li>Everything in QR-Gen Free</li><li>OpenTix, Studio & Run of Show</li><li>One account for the whole night</li></ul>
+        <a class="btn" href="https://setandsignal.com/pricing">See Suite Pricing</a>
+      </article>
+    </section>
+    <p class="note">Part of the free local-first toolkit — see <a href="https://setandsignal.com/apps">setandsignal.com/apps</a>.</p>
+  </main>
+  <footer>
+    <span>QR-Gen — part of Set &amp; Signal</span>
+    <div><a href="/about">About</a><a href="https://setandsignal.com/pricing">Ecosystem Pricing</a><a href="https://setandsignal.com/apps">All Apps</a></div>
+  </footer>
+</div>
+</body>
+</html>

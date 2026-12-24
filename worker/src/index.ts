@@ -251,6 +251,10 @@ export default {
       return env.ASSETS.fetch(rewriteAsset(request, '/about.html'));
     }
 
+    if (pathname === '/pricing' || pathname === '/pricing/') {
+      return env.ASSETS.fetch(rewriteAsset(request, '/pricing.html'));
+    }
+
     return env.ASSETS.fetch(request);
   },
 };
