@@ -1,0 +1,6 @@
+worker
+docs
+README.md
+.DS_Store
+.git
+.gitignore

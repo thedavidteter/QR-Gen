@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QR-Gen — Batch Printable QR Sheets | Set &amp; Signal</title>
+  <meta name="description" content="Zero-database, browser-side batch QR code generator for rooms, areas, sales, and numbered lot sheets — print ready with no account required." />
+  <style>
+    :root {
+      --bg: #000000;
+      --bg-elev: #0e0d0c;
+      --bg-elev-2: #161513;
+      --border: rgba(255, 255, 255, 0.15);
+      --border-bright: rgba(255, 255, 255, 0.25);
+      --text: #ffffff;
+      --text-dim: rgba(255, 255, 255, 0.68);
+      --text-faint: rgba(255, 255, 255, 0.45);
+      --accent: #ff6600;
+      --accent-bright: #ff8533;
+      --live: #9fef9f;
+      --radius: 12px;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent-bright); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+    header { border-bottom: 1px solid var(--border); background: var(--bg-elev); }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; color: var(--text); }
+    .brand-mark { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, var(--accent), #ffb066); display: inline-block; }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; }
+    .nav-links a { color: var(--text-dim); }
+    .nav-links a:hover { color: var(--text); }
+    .banner { background: rgba(255, 102, 0, 0.12); border: 1px solid rgba(255, 102, 0, 0.45); color: #ffd4b8; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; font-size: 12px; font-family: var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--live); display: inline-block; }
+    .hero { padding: 64px 0 44px; border-bottom: 1px solid var(--border); }
+    h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.08; letter-spacing: -0.03em; margin: 18px 0 16px; }
+    .lead { font-size: 18px; color: var(--text-dim); max-width: 660px; margin: 0 0 28px; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .btn { display: inline-block; padding: 12px 22px; border-radius: 8px; font-weight: 600; font-size: 15px; border: 1px solid var(--border-bright); color: var(--text); background: var(--bg-elev-2); }
+    .btn:hover { text-decoration: none; border-color: var(--text); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #000000; }
+    .btn-primary:hover { background: var(--accent-bright); border-color: var(--accent-bright); }
+    section { padding: 48px 0; border-bottom: 1px solid var(--border); }
+    h2 { font-size: 24px; letter-spacing: -0.02em; margin: 0 0 10px; }
+    .sub { color: var(--text-dim); margin: 0 0 24px; max-width: 660px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; color: var(--text-dim); font-size: 14px; }
+    .preview-box { background: var(--bg-elev); border: 1px solid rgba(255, 102, 0, 0.45); border-radius: var(--radius); padding: 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+    .preview-box h2 { margin-bottom: 6px; }
+    .preview-box p { margin: 0; color: var(--text-dim); max-width: 580px; }
+    footer { padding: 28px 0 40px; color: var(--text-faint); font-size: 13px; }
+    .footer-row { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>QR-Gen</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">How it works</a>
+        <a href="https://setandsignal.com/apps">Set &amp; Signal Apps</a>
+        <a class="btn btn-primary" href="/">Open Generator</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <div class="hero">
+        <div class="banner"><span class="dot" aria-hidden="true"></span> Free Founding Preview</div>
+        <h1>Batch printable QR sheets, straight from your browser.</h1>
+        <p class="lead">
+          Generate structured QR codes grouped by area/room, sale/event ID, and numbered sequence —
+          ready to print with automatic page breaks. Zero database, zero sign-up, and nothing leaves your browser.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="/">Open QR Generator</a>
+          <a class="btn" href="https://setandsignal.com/apps">Explore Set &amp; Signal Suite</a>
+        </div>
+      </div>
+
+      <section id="features">
+        <h2>Built for fast, zero-friction tagging</h2>
+        <p class="sub">Originally built for estate-sale lot tagging and hosted as a lightweight utility in the Set &amp; Signal toolkit.</p>
+        <div class="grid">
+          <article class="card">
+            <h3>Batch area &amp; sale generation</h3>
+            <p>Add multiple areas (rooms/zones) and sales (events/runs), set lots per area, and generate every unique QR code in one click.</p>
+          </article>
+          <article class="card">
+            <h3>Structured JSON payloads</h3>
+            <p>Each high-error-correction QR code encodes <code>saleID</code>, <code>locationCode</code>, padded sequence number, and composite <code>itemID</code> for reliable scanning.</p>
+          </article>
+          <article class="card">
+            <h3>Print-ready grids</h3>
+            <p>Built-in print styles hide form controls and insert page breaks between areas so you can print clean label sheets straight from the browser.</p>
+          </article>
+          <article class="card">
+            <h3>Zero database, zero lock-in</h3>
+            <p>Runs 100% client-side in the browser with no account, no stored user data, and no backend dependency.</p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <div class="preview-box">
+          <div>
+            <h2>Free Founding Preview</h2>
+            <p>Open QR-Gen free in your browser — no login, no usage database, and instant print output. Need ticketing, posters, stage lighting, or room layouts too?</p>
+          </div>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="/">Start Generating</a>
+            <a class="btn" href="https://setandsignal.com/apps">All Set &amp; Signal Apps</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap footer-row">
+      <span>QR-Gen · Part of the <a href="https://setandsignal.com/apps">Set &amp; Signal</a> live-event toolkit</span>
+      <span><a href="/">Generator</a> · <a href="/api/contract">API Contract</a> · <a href="/health">Health</a></span>
+    </div>
+  </footer>
+</body>
+</html>
+
