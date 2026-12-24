@@ -1,70 +1,154 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QR-Gen — Pricing</title>
-<meta name="description" content="Simple, predictable pricing for QR-Gen — part of Set &amp; Signal.">
-<style>
-:root{--bg:#0d1014;--panel:#151a22;--line:#26303d;--ink:#f4f4f1;--soft:#c4cad4;--mute:#8993a3;--accent:#2ca39b}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
-a{color:var(--accent);text-decoration:none}
-.wrap{max-width:980px;margin:0 auto;padding:0 22px 56px}
-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--line);margin-bottom:36px}
-.brand{font-weight:700;color:var(--ink)}
-nav{display:flex;flex-wrap:wrap;gap:16px;font-size:14px}
-nav a{color:var(--soft)}
-.eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
-h1{font-size:clamp(30px,5vw,44px);margin:0 0 12px;line-height:1.1}
-.lead{color:var(--soft);font-size:18px;max-width:62ch;margin:0 0 30px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:28px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:8px}
-.card.featured{border-color:var(--accent)}
-.card h2{margin:0;font-size:20px}
-.card p{margin:0;color:var(--soft);font-size:14px}
-.price{font-size:28px;font-weight:700}
-.price span{font-size:14px;color:var(--mute);font-weight:500}
-ul{margin:6px 0 0;padding-left:18px;color:var(--soft);font-size:14px;line-height:1.65}
-.btn{display:inline-block;margin-top:auto;padding:10px 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:600;text-align:center;font-size:14px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#041514}
-.note{color:var(--mute);font-size:14px}
-footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;color:var(--mute);font-size:13px}
-footer div{display:flex;flex-wrap:wrap;gap:16px}
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QR Studio — Pricing</title>
+  <meta name="description" content="Free forever static QR code designer with logos, colors, and print sheets, plus free editable dynamic shortlinks and scan analytics." />
+  <style>
+    :root {
+      --paper: #f5f2eb;
+      --sheet: #ffffff;
+      --ink: #16181a;
+      --muted: #575b60;
+      --rule: #dcd6c9;
+      --rule-strong: #bfb7a7;
+      --accent: #1b4f8c;
+      --accent-hover: #143d6e;
+      --accent-soft: #e9f0f8;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 0 22px; }
+    header { background: var(--sheet); border-bottom: 1px solid var(--rule); }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 22px; flex-wrap: wrap; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 700; font-size: 16px; color: var(--ink); }
+    .brand:hover { text-decoration: none; }
+    .brand-mark { width: 28px; height: 28px; border-radius: 6px; border: 2px solid var(--ink); padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 2.5px; }
+    .brand-mark span { background: var(--ink); border-radius: 1px; }
+    .brand-mark span:last-child { background: var(--accent); }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; flex-wrap: wrap; }
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-links a.btn-primary { color: #ffffff; }
+    .btn { display: inline-block; padding: 10px 18px; border-radius: 8px; font-weight: 700; font-size: 14px; border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink); text-align: center; }
+    .btn:hover { text-decoration: none; border-color: var(--ink); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-sm { padding: 8px 14px; font-size: 13px; }
+    .hero { padding: 52px 0 36px; }
+    .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; background: var(--accent-soft); border: 1px solid #c5d6ea; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 14px; }
+    h1 { font-family: var(--serif); font-size: clamp(32px, 5vw, 46px); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 12px; }
+    .lead { font-size: 18px; color: var(--muted); max-width: 62ch; margin: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin: 30px 0 36px; }
+    .card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 26px; display: flex; flex-direction: column; gap: 10px; }
+    .card.featured { border: 2px solid var(--accent); }
+    .kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+    .card h2 { font-family: var(--serif); margin: 0; font-size: 24px; line-height: 1.2; }
+    .price { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; }
+    .price span { font-size: 14px; font-weight: 500; color: var(--muted); }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    ul { margin: 4px 0 14px; padding-left: 18px; color: var(--ink); font-size: 14px; line-height: 1.65; }
+    .card .btn { margin-top: auto; }
+    .callout { background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 10px; padding: 24px; display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 44px; }
+    .callout h2 { font-family: var(--serif); font-size: 22px; margin: 0 0 6px; }
+    .callout p { margin: 0; color: var(--muted); max-width: 56ch; font-size: 14px; }
+    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    footer { border-top: 1px solid var(--rule); background: var(--sheet); padding: 22px 0; font-size: 13px; color: var(--muted); }
+    .footer-row { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
+  </style>
 </head>
 <body>
-<div class="wrap">
   <header>
-    <a class="brand" href="/about">QR-Gen</a>
-    <nav aria-label="Primary"><a href="/about">About</a><a href="/pricing">Pricing</a><a href="/">Open App</a><a href="https://setandsignal.com/apps">All Apps</a></nav>
+    <div class="wrap nav">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </span>
+        <span>QR Studio</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/about">How it works</a>
+        <a href="/pricing">Pricing</a>
+        <a class="btn btn-primary btn-sm" href="/">Open Designer</a>
+      </nav>
+    </div>
   </header>
-  <main>
-    <div class="eyebrow">Simple Pricing</div>
-    <h1>Start free. Upgrade only when your room grows.</h1>
-    <p class="lead">Batch printable QR labels for doors, tables, Wi-Fi cards, estate lots, and equipment racks — free forever in the browser.</p>
+
+  <main class="wrap">
+    <div class="hero">
+      <span class="badge">Community Tool</span>
+      <h1>Free static QR codes forever. Free dynamic links when you want tracking.</h1>
+      <p class="lead">Static QR generation runs directly in your browser and costs almost nothing to share — so we keep it open to everyone with zero watermarks and zero expiration.</p>
+    </div>
+
     <section class="grid" aria-label="Plans">
       <article class="card featured">
-        <h2>Free Forever</h2>
+        <div class="kicker">No account required</div>
+        <h2>Static QR Designer &amp; Print Sheets</h2>
         <div class="price">$0<span> forever</span></div>
-        <p>Run batches straight in your browser with no account required.</p>
-        <ul><li>Unlimited numbered QR labels</li><li>Print-ready sheets & sizing</li><li>Zero tracking, zero watermarks</li></ul>
-        <a class="btn primary" href="/">Open QR-Gen</a>
+        <p>Design, download, and print straight from your browser.</p>
+        <ul>
+          <li>Custom logos (PNG, JPG, WebP, SVG) or monograms</li>
+          <li>Colors, gradients, rounded bars, dots &amp; eye shapes</li>
+          <li>Live WCAG contrast &amp; Level H safety checks</li>
+          <li>URL, Wi-Fi, text, email, phone &amp; SMS codes</li>
+          <li>Vector SVG, 1024px PNG, 1-up, 8-up &amp; batch print sheets</li>
+          <li>Zero watermarks, zero tracking, never expires</li>
+        </ul>
+        <a class="btn btn-primary" href="/">Open QR Studio</a>
       </article>
+
       <article class="card">
-        <h2>Set &amp; Signal Suite</h2>
-        <div class="price">$49<span> / month (optional)</span></div>
-        <p>Pair QR labels with ticketing, photo booths, and live rooms.</p>
-        <ul><li>Everything in QR-Gen Free</li><li>OpenTix, Studio & Run of Show</li><li>One account for the whole night</li></ul>
-        <a class="btn" href="https://setandsignal.com/pricing">See Suite Pricing</a>
+        <div class="kicker">Optional free account</div>
+        <h2>Dynamic Links &amp; Scan Analytics</h2>
+        <div class="price">$0<span> free account</span></div>
+        <p>Upgrade printed flyers and signs so you can edit destinations anytime.</p>
+        <ul>
+          <li>Everything in Static QR Designer</li>
+          <li>Editable destinations (<code>/q/code</code> &amp; <code>/r/code</code>)</li>
+          <li>Separate printed QR scan vs. shared link click counts</li>
+          <li>Bot-preview filtering (Slack, Discord, Meta, probes)</li>
+          <li>Daily trends, device/OS, location &amp; CSV exports</li>
+        </ul>
+        <a class="btn" href="/auth/hub?next=/">Get Free Dynamic Links</a>
       </article>
     </section>
-    <p class="note">Part of the free local-first toolkit — see <a href="https://setandsignal.com/apps">setandsignal.com/apps</a>.</p>
+
+    <section class="callout" aria-label="Optional event toolkit">
+      <div>
+        <h2>Running live events or a venue?</h2>
+        <p>QR Studio is provided free to the community by Set &amp; Signal. If you ever need zero-fee ticketing, posters, photo booths, lighting, or run-of-show tools, they are here whenever you are ready.</p>
+      </div>
+      <div class="cta-row">
+        <a class="btn" href="https://setandsignal.com/apps">Explore Optional Tools</a>
+        <a class="btn" href="https://setandsignal.com/pricing">Suite Pricing</a>
+      </div>
+    </section>
   </main>
+
   <footer>
-    <span>QR-Gen — part of Set &amp; Signal</span>
-    <div><a href="/about">About</a><a href="https://setandsignal.com/pricing">Ecosystem Pricing</a><a href="https://setandsignal.com/apps">All Apps</a></div>
+    <div class="wrap footer-row">
+      <span>QR Studio &middot; Provided free to the community by <a href="https://setandsignal.com/apps">Set &amp; Signal</a></span>
+      <span class="footer-links">
+        <a href="/">Designer</a>
+        <a href="/about">How it works</a>
+        <a href="https://setandsignal.com/apps">All Tools</a>
+      </span>
+    </div>
   </footer>
-</div>
 </body>
 </html>

@@ -162,15 +162,57 @@ function normalizeTagsJson(raw: unknown): string {
 function normalizeStyleJson(raw: unknown): string {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return '{}';
   const obj = raw as Record<string, unknown>;
-  const out: Record<string, string> = {};
-  if (typeof obj.colorDark === 'string' && /^#[0-9a-fA-F]{6}$/.test(obj.colorDark.trim())) {
-    out.colorDark = obj.colorDark.trim();
+  const out: Record<string, string | number | boolean> = {};
+  const hexRe = /^#[0-9a-fA-F]{6}$/;
+  for (const key of ['colorDark', 'colorLight', 'colorAccent'] as const) {
+    if (typeof obj[key] === 'string' && hexRe.test(obj[key].trim())) {
+      out[key] = obj[key].trim().toLowerCase();
+    }
   }
-  if (typeof obj.colorLight === 'string' && /^#[0-9a-fA-F]{6}$/.test(obj.colorLight.trim())) {
-    out.colorLight = obj.colorLight.trim();
+  if (obj.accentMix !== undefined) {
+    const mix = Number(obj.accentMix);
+    if (Number.isFinite(mix)) {
+      out.accentMix = Math.round(Math.max(0, Math.min(1, mix)) * 100) / 100;
+    }
+  }
+  for (const key of ['transparentBg', 'eyeAccent', 'logoBorder', 'contrastGuard'] as const) {
+    if (typeof obj[key] === 'boolean') {
+      out[key] = obj[key];
+    }
+  }
+  if (
+    typeof obj.moduleStyle === 'string' &&
+    ['square', 'rounded', 'dots', 'soft-square', 'diamond-dots'].includes(obj.moduleStyle)
+  ) {
+    out.moduleStyle = obj.moduleStyle;
+  }
+  if (typeof obj.eyeStyle === 'string' && ['square', 'rounded', 'pill'].includes(obj.eyeStyle)) {
+    out.eyeStyle = obj.eyeStyle;
+  }
+  // Intentionally never persist raw base64 logo uploads in D1.
+  if (typeof obj.logoMode === 'string' && ['none', 'text'].includes(obj.logoMode)) {
+    out.logoMode = obj.logoMode;
+  }
+  if (typeof obj.logoShape === 'string' && ['diamond', 'circle', 'rounded'].includes(obj.logoShape)) {
+    out.logoShape = obj.logoShape;
+  }
+  if (typeof obj.logoText === 'string' && obj.logoText.trim()) {
+    out.logoText = obj.logoText.trim().slice(0, 6);
+  }
+  if (obj.logoScale !== undefined) {
+    const scale = Number(obj.logoScale);
+    if (Number.isFinite(scale)) {
+      out.logoScale = Math.round(Math.max(0.15, Math.min(0.34, scale)) * 100) / 100;
+    }
+  }
+  if (typeof obj.headerText === 'string' && obj.headerText.trim()) {
+    out.headerText = obj.headerText.trim().slice(0, 60);
   }
   if (typeof obj.caption === 'string' && obj.caption.trim()) {
     out.caption = obj.caption.trim().slice(0, 80);
+  }
+  if (typeof obj.subCaption === 'string' && obj.subCaption.trim()) {
+    out.subCaption = obj.subCaption.trim().slice(0, 80);
   }
   return JSON.stringify(out);
 }
