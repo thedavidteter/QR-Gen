@@ -8,3 +8,6 @@ ROADMAP.md
 .git
 .git/**
 .gitignore
+.wrangler
+.wrangler/**
+.dev.vars

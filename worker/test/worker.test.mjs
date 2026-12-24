@@ -883,3 +883,328 @@ test('Community-first index.html, script-free about.html and pricing.html avoid 
     assert.match(html, /https:\/\/setandsignal\.com\/apps/);
   }
 });
+
+test('Hub SSO resolves canonical orgSlug from plan.room (ignoring hubUser.site), enables co-member sharing, and isolates other orgs', async () => {
+  const { env } = makeEnv({ PLATFORM_ADMIN_TOKEN: 'plat-tok-xyz' }, { withDb: true, withKv: true });
+
+  // Mock Hub returning site="https://setandsignal.com" alongside plan.room="clownetownpresents"
+  let activePersona = 'alice';
+  env.SETANDSIGNAL = {
+    async fetch(input, init) {
+      const urlStr = typeof input === 'string' ? input : input.url;
+      if (urlStr.endsWith('/api/v1/_oauth/register')) {
+        return new Response(JSON.stringify({ client_id: 'ssc_qr.sig1' }), { status: 200 });
+      }
+      if (urlStr.endsWith('/api/v1/_oauth/token')) {
+        const bodyText = typeof init?.body === 'string' ? init.body : '';
+        if (!bodyText.includes('code=ok-code')) {
+          return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+        }
+        if (activePersona === 'alice') {
+          return new Response(JSON.stringify({
+            scope: 'signin',
+            user: {
+              sub: 'hub_alice',
+              kind: 'email',
+              email: 'alice@clownetown.example',
+              email_verified: true,
+              name: 'Alice',
+              role: 'operator',
+              site: 'https://setandsignal.com',
+              plan: { room: 'clownetownpresents', tier: 'pro' },
+            },
+          }), { status: 200 });
+        }
+        if (activePersona === 'bob') {
+          return new Response(JSON.stringify({
+            scope: 'signin',
+            user: {
+              sub: 'hub_bob',
+              kind: 'email',
+              email: 'bob@clownetown.example',
+              email_verified: true,
+              name: 'Bob',
+              role: 'member',
+              site: 'https://setandsignal.com',
+              orgSlug: 'clownetownpresents',
+              hubRoomSlug: 'clownetownpresents',
+            },
+          }), { status: 200 });
+        }
+        return new Response(JSON.stringify({
+          scope: 'signin',
+          user: {
+            sub: 'hub_other',
+            kind: 'email',
+            email: 'carol@otherroom.example',
+            email_verified: true,
+            name: 'Carol',
+            role: 'operator',
+            site: 'https://setandsignal.com',
+            plan: { room: 'other-venue', tier: 'free' },
+          },
+        }), { status: 200 });
+      }
+      return new Response('Not found', { status: 404 });
+    },
+  };
+
+  async function ssoSignIn(persona) {
+    activePersona = persona;
+    const start = await worker.fetch(new Request('https://qr.setandsignal.com/auth/hub?next=/'), env);
+    assert.equal(start.status, 302);
+    const state = new URL(start.headers.get('location')).searchParams.get('state');
+    const cookies = start.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const cb = await worker.fetch(
+      new Request(`https://qr.setandsignal.com/signin/callback?code=ok-code&state=${encodeURIComponent(state)}`, {
+        headers: { cookie: cookies },
+      }),
+      env,
+    );
+    assert.equal(cb.status, 302);
+    return cb.headers.getSetCookie().find((c) => c.startsWith('qr_session=')).split(';')[0];
+  }
+
+  const aliceCookie = await ssoSignIn('alice');
+  const bobCookie = await ssoSignIn('bob');
+  const carolCookie = await ssoSignIn('carol');
+
+  // Verify /api/me resolves canonical orgSlug, NOT https://setandsignal.com
+  const aliceMe = await (await worker.fetch(new Request('https://qr.setandsignal.com/api/me', { headers: { cookie: aliceCookie } }), env)).json();
+  assert.equal(aliceMe.user.orgSlug, 'clownetownpresents');
+  assert.equal(aliceMe.user.isOperator, false); // Not a global fleet operator
+  assert.equal(aliceMe.user.isOrgAdmin, true);
+
+  const bobMe = await (await worker.fetch(new Request('https://qr.setandsignal.com/api/me', { headers: { cookie: bobCookie } }), env)).json();
+  assert.equal(bobMe.user.orgSlug, 'clownetownpresents');
+
+  // Alice creates an org-scoped link
+  const createRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links', {
+      method: 'POST',
+      headers: { cookie: aliceCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Clown Town Flyer', slug: 'clown1', destinationUrl: 'https://setandsignal.com/clownetownpresents' }),
+    }),
+    env,
+  );
+  assert.equal(createRes.status, 201);
+  const { link: aliceLink } = await createRes.json();
+  assert.equal(aliceLink.org_slug, 'clownetownpresents');
+
+  // Alice cannot spoof orgSlug to another org
+  const spoofRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links', {
+      method: 'POST',
+      headers: { cookie: aliceCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Spoof', destinationUrl: 'https://setandsignal.com/', orgSlug: 'other-venue' }),
+    }),
+    env,
+  );
+  assert.equal(spoofRes.status, 403);
+
+  // Co-member Bob sees and can update Alice's org-scoped link
+  const bobLinks = await (await worker.fetch(new Request('https://qr.setandsignal.com/api/links', { headers: { cookie: bobCookie } }), env)).json();
+  assert.equal(bobLinks.links.length, 1);
+  assert.equal(bobLinks.links[0].id, aliceLink.id);
+
+  const bobDetail = await worker.fetch(new Request(`https://qr.setandsignal.com/api/links/${aliceLink.id}`, { headers: { cookie: bobCookie } }), env);
+  assert.equal(bobDetail.status, 200);
+
+  const bobOv = await (await worker.fetch(new Request('https://qr.setandsignal.com/api/analytics/overview', { headers: { cookie: bobCookie } }), env)).json();
+  assert.equal(bobOv.summary.totalLinks, 1);
+
+  // Carol (other-venue) is strictly isolated (0 links in list, 403 on detail/patch/delete)
+  const carolLinks = await (await worker.fetch(new Request('https://qr.setandsignal.com/api/links', { headers: { cookie: carolCookie } }), env)).json();
+  assert.equal(carolLinks.links.length, 0);
+  assert.equal((await worker.fetch(new Request(`https://qr.setandsignal.com/api/links/${aliceLink.id}`, { headers: { cookie: carolCookie } }), env)).status, 403);
+  assert.equal((await worker.fetch(new Request(`https://qr.setandsignal.com/api/links/${aliceLink.id}`, { method: 'DELETE', headers: { cookie: carolCookie } }), env)).status, 403);
+
+  // /_platform/summary & /_platform/orgs report real canonical org counts
+  const fedHeaders = { Authorization: 'Bearer plat-tok-xyz' };
+  const sum = await (await worker.fetch(new Request('https://qr.setandsignal.com/_platform/summary', { headers: fedHeaders }), env)).json();
+  assert.equal(sum.counts.orgs, 2); // clownetownpresents + other-venue
+  assert.equal(sum.counts.links, 1);
+
+  const orgsBody = await (await worker.fetch(new Request('https://qr.setandsignal.com/_platform/orgs', { headers: fedHeaders }), env)).json();
+  assert.equal(orgsBody.orgs.length, 3);
+  assert.equal(orgsBody.orgs.some((o) => o.org_slug === 'clownetownpresents' && o.hubRoomSlug === 'clownetownpresents' && o.links_count === 1), true);
+  assert.equal(orgsBody.orgs.some((o) => o.org_slug.includes('https://')), false);
+});
+
+test('QR Studio adopts prefers-color-scheme light/dark tokens, #E11D48/#9F1239 palette, and custom SVG logo', () => {
+  const iconSvg = readFileSync(resolve(ROOT, 'icon.svg'), 'utf8');
+  const qrCss = readFileSync(resolve(ROOT, 'qr.css'), 'utf8');
+  const indexHtml = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
+  const aboutHtml = readFileSync(resolve(ROOT, 'about.html'), 'utf8');
+  const pricingHtml = readFileSync(resolve(ROOT, 'pricing.html'), 'utf8');
+
+  assert.match(iconSvg, /^<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  assert.match(iconSvg, /#E11D48/i);
+  assert.match(qrCss, /color-scheme:\s*light dark/);
+  assert.match(qrCss, /@media\s*\(prefers-color-scheme:\s*dark\)/);
+  assert.match(qrCss, /#9f1239/i);
+  assert.match(qrCss, /#e11d48/i);
+
+  for (const [name, html] of [['index.html', indexHtml], ['about.html', aboutHtml], ['pricing.html', pricingHtml]]) {
+    assert.match(html, /href="\/icon\.svg"/, `${name} should reference /icon.svg`);
+    assert.match(html, /prefers-color-scheme:\s*dark/, `${name} should include dark theme metadata/styles`);
+    assert.match(html, /<svg\b[^>]*class="brand-logo"/, `${name} should render inline SVG logo`);
+  }
+});
+
+test('Hub viewer co-member can read org links (200) but receives 403 on write/delete link mutations', async () => {
+  const { env } = makeEnv({}, { withDb: true, withKv: true });
+
+  let persona = 'admin';
+  env.SETANDSIGNAL = {
+    async fetch(input, init) {
+      const urlStr = typeof input === 'string' ? input : input.url;
+      if (urlStr.endsWith('/api/v1/_oauth/register')) {
+        return new Response(JSON.stringify({ client_id: 'ssc_qr_rbac.sig' }), { status: 200 });
+      }
+      if (urlStr.endsWith('/api/v1/_oauth/token')) {
+        const bodyText = typeof init?.body === 'string' ? init.body : '';
+        if (!bodyText.includes('code=rbac-code')) {
+          return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+        }
+        if (persona === 'admin') {
+          return new Response(JSON.stringify({
+            scope: 'signin',
+            user: {
+              sub: 'hub_admin_1',
+              kind: 'email',
+              email: 'admin@venue-rbac.example',
+              email_verified: true,
+              name: 'Admin',
+              role: 'admin',
+              orgSlug: 'venue-rbac',
+              hubRoomSlug: 'venue-rbac',
+            },
+          }), { status: 200 });
+        }
+        return new Response(JSON.stringify({
+          scope: 'signin',
+          user: {
+            sub: 'hub_viewer_1',
+            kind: 'email',
+            email: 'viewer@venue-rbac.example',
+            email_verified: true,
+            name: 'Viewer',
+            role: 'viewer',
+            orgSlug: 'venue-rbac',
+            hubRoomSlug: 'venue-rbac',
+          },
+        }), { status: 200 });
+      }
+      return new Response('Not found', { status: 404 });
+    },
+  };
+
+  async function ssoLogin(who) {
+    persona = who;
+    const start = await worker.fetch(new Request('https://qr.setandsignal.com/auth/hub?next=/'), env);
+    assert.equal(start.status, 302);
+    const state = new URL(start.headers.get('location')).searchParams.get('state');
+    const cookies = start.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const cb = await worker.fetch(
+      new Request(`https://qr.setandsignal.com/signin/callback?code=rbac-code&state=${encodeURIComponent(state)}`, {
+        headers: { cookie: cookies },
+      }),
+      env,
+    );
+    assert.equal(cb.status, 302);
+    return cb.headers.getSetCookie().find((c) => c.startsWith('qr_session=')).split(';')[0];
+  }
+
+  const adminCookie = await ssoLogin('admin');
+  const viewerCookie = await ssoLogin('viewer');
+
+  const viewerMe = await (await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/me', { headers: { cookie: viewerCookie } }),
+    env,
+  )).json();
+  assert.equal(viewerMe.user.orgSlug, 'venue-rbac');
+  assert.equal(viewerMe.user.isOrgAdmin, false);
+
+  // Admin creates a link in venue-rbac
+  const createdRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links', {
+      method: 'POST',
+      headers: { cookie: adminCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'RBAC Flyer', slug: 'rbac1', destinationUrl: 'https://setandsignal.com/venue-rbac' }),
+    }),
+    env,
+  );
+  assert.equal(createdRes.status, 201);
+  const { link } = await createdRes.json();
+
+  // Viewer co-member CAN read org links and analytics (200)
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/api/links', { headers: { cookie: viewerCookie } }), env)).status,
+    200,
+  );
+  assert.equal(
+    (await worker.fetch(new Request(`https://qr.setandsignal.com/api/links/${link.id}`, { headers: { cookie: viewerCookie } }), env)).status,
+    200,
+  );
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/api/analytics/overview', { headers: { cookie: viewerCookie } }), env)).status,
+    200,
+  );
+
+  // Viewer co-member receives 403 Forbidden on write/delete link mutation routes
+  assert.equal(
+    (await worker.fetch(
+      new Request('https://qr.setandsignal.com/api/links', {
+        method: 'POST',
+        headers: { cookie: viewerCookie, 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'Viewer Attempt', destinationUrl: 'https://setandsignal.com/' }),
+      }),
+      env,
+    )).status,
+    403,
+  );
+  assert.equal(
+    (await worker.fetch(
+      new Request('https://qr.setandsignal.com/api/links/batch', {
+        method: 'POST',
+        headers: { cookie: viewerCookie, 'content-type': 'application/json' },
+        body: JSON.stringify({ destinationUrl: 'https://setandsignal.com/', areas: [{ name: 'Door', code: 'DR' }], count: 1 }),
+      }),
+      env,
+    )).status,
+    403,
+  );
+  assert.equal(
+    (await worker.fetch(
+      new Request(`https://qr.setandsignal.com/api/links/${link.id}`, {
+        method: 'PATCH',
+        headers: { cookie: viewerCookie, 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'Tampered' }),
+      }),
+      env,
+    )).status,
+    403,
+  );
+  assert.equal(
+    (await worker.fetch(
+      new Request(`https://qr.setandsignal.com/api/links/${link.id}`, {
+        method: 'PUT',
+        headers: { cookie: viewerCookie, 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'Tampered' }),
+      }),
+      env,
+    )).status,
+    403,
+  );
+  assert.equal(
+    (await worker.fetch(
+      new Request(`https://qr.setandsignal.com/api/links/${link.id}`, {
+        method: 'DELETE',
+        headers: { cookie: viewerCookie },
+      }),
+      env,
+    )).status,
+    403,
+  );
+});

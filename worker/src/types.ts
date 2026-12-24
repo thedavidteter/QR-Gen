@@ -115,8 +115,10 @@ export interface SessionUser {
   email: string;
   name: string;
   role: string;
+  hubRole?: string;
   orgSlug: string;
   isOperator: boolean;
+  isOrgAdmin?: boolean;
   via: 'cookie' | 'bearer';
 }
 
