@@ -7,16 +7,22 @@
     return;
   }
 
-  var PHASES = [{"id":"plan","label":"1 · Plan & Book","shortTag":"PLAN","order":1,"apps":[{"id":"advance","label":"Book & Advance","phase":"plan","baseUrl":"/advance","shortNote":"Holds & deal memos","internalPath":true},{"id":"talent-roster","label":"Talent Roster","phase":"plan","baseUrl":"/console","shortNote":"Artists & availability","internalPath":true},{"id":"venues","label":"Venues","phase":"plan","baseUrl":"/console","shortNote":"Rooms & specs","internalPath":true},{"id":"layout","label":"Layout","phase":"plan","baseUrl":"https://layout.setandsignal.com","shortNote":"Floorplan & seating","internalPath":false}]},{"id":"sell","label":"2 · Sell & Promote","shortTag":"SELL","order":2,"apps":[{"id":"opentix","label":"OpenTix","phase":"sell","baseUrl":"https://tickets.setandsignal.com/admin","shortNote":"Tickets & tiers","internalPath":false},{"id":"openstudio","label":"OpenStudio","phase":"sell","baseUrl":"https://studio.setandsignal.com","shortNote":"Posters & graphics","internalPath":false},{"id":"social-engine","label":"Social Engine","phase":"sell","baseUrl":"https://social.setandsignal.com/console","shortNote":"Scheduled posts & reels","internalPath":false},{"id":"qr-studio","label":"QR Studio","phase":"sell","baseUrl":"https://qr.setandsignal.com","shortNote":"Branded QR links","internalPath":false},{"id":"sponsors","label":"Sponsors","phase":"sell","baseUrl":"/sponsors","shortNote":"Sponsor deck & fulfillments","internalPath":true},{"id":"partners","label":"Partners","phase":"sell","baseUrl":"https://partners.setandsignal.com","shortNote":"Promoter & venue portal","internalPath":false}]},{"id":"show","label":"3 · Run the Show","shortTag":"SHOW","order":3,"apps":[{"id":"door","label":"Unified Door","phase":"show","baseUrl":"https://tickets.setandsignal.com/door","shortNote":"Scan & guest list","internalPath":false},{"id":"run-of-show","label":"Run of Show","phase":"show","baseUrl":"https://runofshow.setandsignal.com","shortNote":"Cues & timeline","internalPath":false},{"id":"toolbox","label":"S&S Toolbox","phase":"show","baseUrl":"https://toolbox.setandsignal.com","shortNote":"Live LAN utilities","internalPath":false},{"id":"dmx-god","label":"DMX-God","phase":"show","baseUrl":"https://dmx.setandsignal.com","shortNote":"Lighting control","internalPath":false},{"id":"song-appeal","label":"Song Appeal","phase":"show","baseUrl":"https://songappeal.setandsignal.com","shortNote":"Crowd music requests","internalPath":false},{"id":"box-office","label":"Box Office","phase":"show","baseUrl":"https://boxoffice.setandsignal.com","shortNote":"Walk-up & merch POS","internalPath":false},{"id":"photobooth","label":"Together, Please","phase":"show","baseUrl":"https://togetherplease.setandsignal.com/console/","shortNote":"Event photobooth","internalPath":false}]},{"id":"close","label":"4 · Capture & Close","shortTag":"CLOSE","order":4,"apps":[{"id":"settlement","label":"Show Settlement","phase":"close","baseUrl":"https://tickets.setandsignal.com/settlement","shortNote":"1-page payout sheet","internalPath":false},{"id":"clips-desk","label":"Clips & Desk","phase":"close","baseUrl":"/desk","shortNote":"Video cuts & desk","internalPath":true},{"id":"darkroom","label":"Darkroom Vault","phase":"close","baseUrl":"https://darkroom.setandsignal.com","shortNote":"Gallery & ZIP vault","internalPath":false}]}];
+  var PHASES = [{"id":"plan","label":"1 · Plan & Book","shortTag":"PLAN","order":1,"apps":[{"id":"advance","label":"Book & Advance","phase":"plan","baseUrl":"/advance","shortNote":"Holds & deal memos","feature":"advance","internalPath":true},{"id":"talent-roster","label":"Talent Roster","phase":"plan","baseUrl":"/console","shortNote":"Artists & availability","feature":"console","internalPath":true},{"id":"venues","label":"Venues","phase":"plan","baseUrl":"/console","shortNote":"Rooms & specs","feature":"console","internalPath":true},{"id":"layout","label":"Layout","phase":"plan","baseUrl":"https://layout.setandsignal.com","shortNote":"Floorplan & seating","feature":"stage","internalPath":false}]},{"id":"sell","label":"2 · Sell & Promote","shortTag":"SELL","order":2,"apps":[{"id":"opentix","label":"OpenTix","phase":"sell","baseUrl":"https://tickets.setandsignal.com/admin","shortNote":"Tickets & tiers","feature":"ticketing","internalPath":false},{"id":"openstudio","label":"OpenStudio","phase":"sell","baseUrl":"https://studio.setandsignal.com","shortNote":"Posters & graphics","feature":"studio","internalPath":false},{"id":"social-engine","label":"Social Engine","phase":"sell","baseUrl":"https://social.setandsignal.com/console","shortNote":"Scheduled posts & reels","feature":"social","internalPath":false},{"id":"qr-studio","label":"QR Studio","phase":"sell","baseUrl":"https://qr.setandsignal.com","shortNote":"Branded QR links","feature":"qr","internalPath":false},{"id":"sponsors","label":"Sponsors","phase":"sell","baseUrl":"/sponsors","shortNote":"Sponsor deck & fulfillments","feature":"sponsors","internalPath":true},{"id":"partners","label":"Partners","phase":"sell","baseUrl":"https://partners.setandsignal.com","shortNote":"Promoter & venue portal","feature":"partners","internalPath":false}]},{"id":"show","label":"3 · Run the Show","shortTag":"SHOW","order":3,"apps":[{"id":"door","label":"Unified Door","phase":"show","baseUrl":"https://tickets.setandsignal.com/door","shortNote":"Scan & guest list","feature":"ticketing","internalPath":false},{"id":"run-of-show","label":"Run of Show","phase":"show","baseUrl":"https://runofshow.setandsignal.com","shortNote":"Cues & timeline","feature":"stage","internalPath":false},{"id":"toolbox","label":"S&S Toolbox","phase":"show","baseUrl":"https://toolbox.setandsignal.com","shortNote":"Live LAN utilities","feature":"stage","internalPath":false},{"id":"dmx-god","label":"DMX-God","phase":"show","baseUrl":"https://dmx.setandsignal.com","shortNote":"Lighting control","feature":"stage","internalPath":false},{"id":"song-appeal","label":"Song Appeal","phase":"show","baseUrl":"https://songappeal.setandsignal.com","shortNote":"Crowd music requests","feature":"songappeal","internalPath":false},{"id":"box-office","label":"Box Office","phase":"show","baseUrl":"https://boxoffice.setandsignal.com","shortNote":"Walk-up & merch POS","feature":"retail","internalPath":false},{"id":"photobooth","label":"Together, Please","phase":"show","baseUrl":"https://togetherplease.setandsignal.com/console/","shortNote":"Event photobooth","feature":"booth","internalPath":false}]},{"id":"close","label":"4 · Capture & Close","shortTag":"CLOSE","order":4,"apps":[{"id":"settlement","label":"Show Settlement","phase":"close","baseUrl":"https://tickets.setandsignal.com/settlement","shortNote":"1-page payout sheet","feature":"ticketing","internalPath":false},{"id":"clips-desk","label":"Clips & Desk","phase":"close","baseUrl":"/desk","shortNote":"Video cuts & desk","feature":"clips","internalPath":true},{"id":"darkroom","label":"Darkroom Vault","phase":"close","baseUrl":"https://darkroom.setandsignal.com","shortNote":"Gallery & ZIP vault","feature":"darkroom","internalPath":false}]}];
   var SHORT_LABELS = {"plan":"1 Plan","sell":"2 Sell","show":"3 Show","close":"4 Close"};
-  var RIBBON_CSS = "\n#ss-toolbox-ribbon,\n.ss-tb-bar,\n.ss-tb-pop,\n.ss-tb-palette {\n  --ss-tb-bg: #0B0D10;\n  --ss-tb-surface: #14171D;\n  --ss-tb-surface-hover: #1C2029;\n  --ss-tb-border: rgba(255, 255, 255, 0.12);\n  --ss-tb-border-strong: rgba(255, 255, 255, 0.22);\n  --ss-tb-ink: #F4F4F5;\n  --ss-tb-muted: #A1A1AA;\n  --ss-tb-accent: #FF6600;\n  --ss-tb-accent-soft: rgba(255, 102, 0, 0.14);\n  --ss-tb-backdrop: rgba(5, 7, 10, 0.7);\n  --ss-tb-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);\n  --ss-tb-font: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;\n}\n\nhtml[data-ss-theme=\"dark\"] #ss-toolbox-ribbon,\nhtml[data-ss-theme=\"dark\"] .ss-tb-bar,\nhtml[data-ss-theme=\"dark\"] .ss-tb-pop,\nhtml[data-ss-theme=\"dark\"] .ss-tb-palette {\n  --ss-tb-bg: #0B0D10;\n  --ss-tb-surface: #14171D;\n  --ss-tb-surface-hover: #1C2029;\n  --ss-tb-border: rgba(255, 255, 255, 0.12);\n  --ss-tb-border-strong: rgba(255, 255, 255, 0.22);\n  --ss-tb-ink: #F4F4F5;\n  --ss-tb-muted: #A1A1AA;\n  --ss-tb-accent: #FF6600;\n  --ss-tb-accent-soft: rgba(255, 102, 0, 0.14);\n  --ss-tb-backdrop: rgba(5, 7, 10, 0.7);\n  --ss-tb-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);\n}\n\nhtml[data-ss-theme=\"light\"] #ss-toolbox-ribbon,\nhtml[data-ss-theme=\"light\"] .ss-tb-bar,\nhtml[data-ss-theme=\"light\"] .ss-tb-pop,\nhtml[data-ss-theme=\"light\"] .ss-tb-palette {\n  --ss-tb-bg: #F6F4EF;\n  --ss-tb-surface: #FFFFFF;\n  --ss-tb-surface-hover: #ECE8DF;\n  --ss-tb-border: rgba(24, 24, 27, 0.14);\n  --ss-tb-border-strong: rgba(24, 24, 27, 0.26);\n  --ss-tb-ink: #18181B;\n  --ss-tb-muted: #52525B;\n  --ss-tb-accent: #D94F04;\n  --ss-tb-accent-soft: rgba(217, 79, 4, 0.11);\n  --ss-tb-backdrop: rgba(24, 24, 27, 0.36);\n  --ss-tb-shadow: 0 14px 36px rgba(24, 24, 27, 0.14);\n}\n\n@media (prefers-color-scheme: light) {\n  :root:not([data-ss-theme=\"dark\"]) #ss-toolbox-ribbon,\n  :root:not([data-ss-theme=\"dark\"]) .ss-tb-bar,\n  :root:not([data-ss-theme=\"dark\"]) .ss-tb-pop,\n  :root:not([data-ss-theme=\"dark\"]) .ss-tb-palette {\n    --ss-tb-bg: #F6F4EF;\n    --ss-tb-surface: #FFFFFF;\n    --ss-tb-surface-hover: #ECE8DF;\n    --ss-tb-border: rgba(24, 24, 27, 0.14);\n    --ss-tb-border-strong: rgba(24, 24, 27, 0.26);\n    --ss-tb-ink: #18181B;\n    --ss-tb-muted: #52525B;\n    --ss-tb-accent: #D94F04;\n    --ss-tb-accent-soft: rgba(217, 79, 4, 0.11);\n    --ss-tb-backdrop: rgba(24, 24, 27, 0.36);\n    --ss-tb-shadow: 0 14px 36px rgba(24, 24, 27, 0.14);\n  }\n}\n\n#ss-toolbox-ribbon,\n.ss-tb-bar {\n  position: sticky;\n  top: 0;\n  z-index: 9999;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  height: 40px;\n  min-height: 40px;\n  max-height: 40px;\n  padding: 0 10px;\n  margin: 0;\n  box-sizing: border-box;\n  background: var(--ss-tb-bg);\n  color: var(--ss-tb-ink);\n  border-bottom: 1px solid var(--ss-tb-border);\n  font-family: var(--ss-tb-font);\n  font-size: 11px;\n  line-height: 1;\n  white-space: nowrap;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: none;\n  -webkit-overflow-scrolling: touch;\n}\n\n#ss-toolbox-ribbon[hidden],\n.ss-tb-bar[hidden],\n.ss-tb-pop[hidden],\n.ss-tb-palette[hidden] {\n  display: none !important;\n}\n\n#ss-toolbox-ribbon::-webkit-scrollbar,\n.ss-tb-bar::-webkit-scrollbar {\n  display: none;\n}\n\n#ss-toolbox-ribbon *,\n.ss-tb-bar *,\n.ss-tb-pop *,\n.ss-tb-palette * {\n  box-sizing: border-box;\n  font-family: var(--ss-tb-font);\n}\n\n#ss-toolbox-ribbon :focus-visible,\n.ss-tb-bar :focus-visible,\n.ss-tb-pop :focus-visible,\n.ss-tb-palette :focus-visible {\n  outline: 2px solid var(--ss-tb-accent);\n  outline-offset: 2px;\n}\n\n.ss-tb-left,\n.ss-tb-center,\n.ss-tb-right {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  flex-shrink: 0;\n}\n\n.ss-tb-right {\n  margin-left: auto;\n}\n\n.ss-tb-brand {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  height: 24px;\n  padding: 0 6px;\n  border-radius: 4px;\n  background: var(--ss-tb-accent-soft);\n  border: 1px solid var(--ss-tb-accent);\n  color: var(--ss-tb-accent);\n  font-size: 11px;\n  font-weight: 700;\n  letter-spacing: 0.04em;\n  text-decoration: none;\n  flex-shrink: 0;\n}\n\n.ss-tb-hub {\n  display: inline-flex;\n  align-items: center;\n  height: 26px;\n  padding: 0 8px;\n  border-radius: 5px;\n  border: 1px solid var(--ss-tb-border);\n  background: transparent;\n  color: var(--ss-tb-ink);\n  font-size: 11px;\n  font-weight: 600;\n  text-decoration: none;\n  transition: background-color 0.14s ease, border-color 0.14s ease;\n}\n\n.ss-tb-hub:hover {\n  background: var(--ss-tb-surface-hover);\n  border-color: var(--ss-tb-border-strong);\n}\n\n.ss-tb-ev {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  max-width: 240px;\n  height: 26px;\n  padding: 0 4px 0 8px;\n  border-radius: 999px;\n  border: 1px solid var(--ss-tb-border);\n  background: var(--ss-tb-surface);\n  color: var(--ss-tb-ink);\n  font-size: 11px;\n  font-variant-numeric: tabular-nums;\n  flex-shrink: 0;\n}\n\n.ss-tb-ev-link {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  max-width: 200px;\n  color: inherit;\n  text-decoration: none;\n}\n\n.ss-tb-ev-link:hover .ss-tb-ev-text {\n  color: var(--ss-tb-accent);\n}\n\n.ss-tb-ev-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 999px;\n  background: var(--ss-tb-accent);\n  flex-shrink: 0;\n}\n\n.ss-tb-ev-text {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.ss-tb-ev-clear {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  padding: 0;\n  border: 0;\n  border-radius: 999px;\n  background: transparent;\n  color: var(--ss-tb-muted);\n  font-size: 13px;\n  line-height: 1;\n  cursor: pointer;\n  flex-shrink: 0;\n}\n\n.ss-tb-ev-clear:hover {\n  background: var(--ss-tb-surface-hover);\n  color: var(--ss-tb-ink);\n}\n\n.ss-tb-phase {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  height: 26px;\n  padding: 0 8px;\n  border-radius: 5px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: var(--ss-tb-muted);\n  font-size: 11px;\n  font-weight: 600;\n  text-decoration: none;\n  cursor: pointer;\n  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;\n}\n\n.ss-tb-phase:hover,\n.ss-tb-phase[aria-expanded=\"true\"] {\n  background: var(--ss-tb-surface-hover);\n  color: var(--ss-tb-ink);\n  border-color: var(--ss-tb-border);\n}\n\n.ss-tb-phase.is-active {\n  color: var(--ss-tb-accent);\n  background: var(--ss-tb-accent-soft);\n  border-color: var(--ss-tb-accent);\n}\n\n.ss-tb-inline {\n  display: none;\n  align-items: center;\n  gap: 4px;\n  margin-left: 4px;\n  padding-left: 8px;\n  border-left: 1px solid var(--ss-tb-border);\n  flex-shrink: 0;\n}\n\n.ss-tb-inline-link {\n  display: inline-flex;\n  align-items: center;\n  height: 24px;\n  padding: 0 7px;\n  border-radius: 4px;\n  border: 1px solid transparent;\n  color: var(--ss-tb-muted);\n  font-size: 11px;\n  font-weight: 500;\n  text-decoration: none;\n  transition: background-color 0.14s ease, color 0.14s ease;\n}\n\n.ss-tb-inline-link:hover {\n  background: var(--ss-tb-surface-hover);\n  color: var(--ss-tb-ink);\n}\n\n@media (min-width: 1024px) {\n  .ss-tb-inline {\n    display: inline-flex;\n  }\n}\n\n.ss-tb-kbd,\n.ss-tb-theme {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  height: 26px;\n  padding: 0 8px;\n  border-radius: 5px;\n  border: 1px solid var(--ss-tb-border);\n  background: var(--ss-tb-surface);\n  color: var(--ss-tb-muted);\n  font-size: 11px;\n  font-weight: 600;\n  cursor: pointer;\n  flex-shrink: 0;\n  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;\n}\n\n.ss-tb-theme {\n  width: 28px;\n  padding: 0;\n  font-size: 13px;\n}\n\n.ss-tb-kbd:hover,\n.ss-tb-theme:hover {\n  background: var(--ss-tb-surface-hover);\n  color: var(--ss-tb-ink);\n  border-color: var(--ss-tb-border-strong);\n}\n\n.ss-tb-pop {\n  position: fixed;\n  z-index: 10000;\n  min-width: 256px;\n  max-width: min(320px, calc(100vw - 16px));\n  max-height: min(70vh, 420px);\n  overflow-y: auto;\n  padding: 6px;\n  border-radius: 8px;\n  border: 1px solid var(--ss-tb-border-strong);\n  background: var(--ss-tb-surface);\n  color: var(--ss-tb-ink);\n  box-shadow: var(--ss-tb-shadow);\n  font-family: var(--ss-tb-font);\n  font-size: 11px;\n}\n\n.ss-tb-pop-head {\n  padding: 4px 8px 6px;\n  font-size: 10px;\n  font-weight: 700;\n  letter-spacing: 0.08em;\n  text-transform: uppercase;\n  color: var(--ss-tb-muted);\n  border-bottom: 1px solid var(--ss-tb-border);\n  margin-bottom: 4px;\n}\n\n.ss-tb-pop-item {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  padding: 7px 8px;\n  border-radius: 6px;\n  color: var(--ss-tb-ink);\n  text-decoration: none;\n  transition: background-color 0.12s ease;\n}\n\n.ss-tb-pop-item:hover {\n  background: var(--ss-tb-surface-hover);\n}\n\n.ss-tb-pop-item.is-active {\n  background: var(--ss-tb-accent-soft);\n}\n\n.ss-tb-pop-row {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n\n.ss-tb-pop-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 999px;\n  background: transparent;\n  flex-shrink: 0;\n}\n\n.ss-tb-pop-item.is-active .ss-tb-pop-dot {\n  background: var(--ss-tb-accent);\n}\n\n.ss-tb-pop-label {\n  font-weight: 600;\n  color: var(--ss-tb-ink);\n}\n\n.ss-tb-pop-item.is-active .ss-tb-pop-label {\n  color: var(--ss-tb-accent);\n}\n\n.ss-tb-pop-note {\n  padding-left: 12px;\n  font-size: 10px;\n  color: var(--ss-tb-muted);\n}\n\n.ss-tb-palette {\n  position: fixed;\n  inset: 0;\n  z-index: 10001;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n  padding: 12vh 16px 16px;\n  background: var(--ss-tb-backdrop);\n  font-family: var(--ss-tb-font);\n  font-size: 11px;\n}\n\n.ss-tb-palette-card {\n  width: 100%;\n  max-width: 520px;\n  max-height: 72vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  border-radius: 10px;\n  border: 1px solid var(--ss-tb-border-strong);\n  background: var(--ss-tb-surface);\n  color: var(--ss-tb-ink);\n  box-shadow: var(--ss-tb-shadow);\n}\n\n.ss-tb-palette-input-wrap {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 10px 12px;\n  border-bottom: 1px solid var(--ss-tb-border);\n}\n\n.ss-tb-palette-input {\n  width: 100%;\n  border: 0;\n  background: transparent;\n  color: var(--ss-tb-ink);\n  font-size: 12px;\n  outline: none;\n}\n\n.ss-tb-palette-input::placeholder {\n  color: var(--ss-tb-muted);\n}\n\n.ss-tb-palette-list {\n  overflow-y: auto;\n  padding: 6px;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n\n.ss-tb-palette-item {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding: 8px 10px;\n  border-radius: 6px;\n  color: var(--ss-tb-ink);\n  text-decoration: none;\n}\n\n.ss-tb-palette-item:hover,\n.ss-tb-palette-item.is-selected {\n  background: var(--ss-tb-surface-hover);\n}\n\n.ss-tb-palette-item.is-active .ss-tb-palette-name {\n  color: var(--ss-tb-accent);\n}\n\n.ss-tb-palette-main {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n\n.ss-tb-palette-name {\n  font-weight: 600;\n  white-space: nowrap;\n}\n\n.ss-tb-palette-note {\n  color: var(--ss-tb-muted);\n  font-size: 10px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.ss-tb-palette-tag {\n  font-size: 10px;\n  font-weight: 700;\n  letter-spacing: 0.06em;\n  color: var(--ss-tb-muted);\n  padding: 2px 6px;\n  border-radius: 4px;\n  border: 1px solid var(--ss-tb-border);\n  flex-shrink: 0;\n}\n\n.ss-tb-palette-empty {\n  padding: 20px 12px;\n  text-align: center;\n  color: var(--ss-tb-muted);\n}\n\n.ss-tb-palette-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 7px 12px;\n  border-top: 1px solid var(--ss-tb-border);\n  color: var(--ss-tb-muted);\n  font-size: 10px;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .ss-tb-hub,\n  .ss-tb-phase,\n  .ss-tb-inline-link,\n  .ss-tb-kbd,\n  .ss-tb-theme,\n  .ss-tb-pop-item {\n    transition: none;\n  }\n}\n\n@media print {\n  #ss-toolbox-ribbon,\n  .ss-tb-pop,\n  .ss-tb-palette {\n    display: none !important;\n  }\n}\n";
+  var RIBBON_CSS = "\n#ss-toolbox-ribbon,\n.ss-tb-bar,\n.ss-tb-pop,\n.ss-tb-palette {\n  --ss-tb-bg: #0B0D10;\n  --ss-tb-surface: #14171D;\n  --ss-tb-surface-hover: #1C2029;\n  --ss-tb-border: rgba(255, 255, 255, 0.12);\n  --ss-tb-border-strong: rgba(255, 255, 255, 0.22);\n  --ss-tb-ink: #F4F4F5;\n  --ss-tb-muted: #A1A1AA;\n  --ss-tb-accent: #FF6600;\n  --ss-tb-accent-soft: rgba(255, 102, 0, 0.14);\n  --ss-tb-live-fg: #4ADE80;\n  --ss-tb-live-bg: rgba(34, 197, 94, 0.14);\n  --ss-tb-live-border: rgba(74, 222, 128, 0.38);\n  --ss-tb-demo-fg: #FBBF24;\n  --ss-tb-demo-bg: rgba(245, 158, 11, 0.18);\n  --ss-tb-demo-border: rgba(251, 191, 36, 0.5);\n  --ss-tb-local-fg: #D4D4D8;\n  --ss-tb-local-bg: rgba(161, 161, 170, 0.12);\n  --ss-tb-local-border: rgba(161, 161, 170, 0.32);\n  --ss-tb-backdrop: rgba(5, 7, 10, 0.7);\n  --ss-tb-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);\n  --ss-tb-font: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;\n}\n\nhtml[data-ss-theme=\"dark\"] #ss-toolbox-ribbon,\nhtml[data-ss-theme=\"dark\"] .ss-tb-bar,\nhtml[data-ss-theme=\"dark\"] .ss-tb-pop,\nhtml[data-ss-theme=\"dark\"] .ss-tb-palette {\n  --ss-tb-bg: #0B0D10;\n  --ss-tb-surface: #14171D;\n  --ss-tb-surface-hover: #1C2029;\n  --ss-tb-border: rgba(255, 255, 255, 0.12);\n  --ss-tb-border-strong: rgba(255, 255, 255, 0.22);\n  --ss-tb-ink: #F4F4F5;\n  --ss-tb-muted: #A1A1AA;\n  --ss-tb-accent: #FF6600;\n  --ss-tb-accent-soft: rgba(255, 102, 0, 0.14);\n  --ss-tb-live-fg: #4ADE80;\n  --ss-tb-live-bg: rgba(34, 197, 94, 0.14);\n  --ss-tb-live-border: rgba(74, 222, 128, 0.38);\n  --ss-tb-demo-fg: #FBBF24;\n  --ss-tb-demo-bg: rgba(245, 158, 11, 0.18);\n  --ss-tb-demo-border: rgba(251, 191, 36, 0.5);\n  --ss-tb-local-fg: #D4D4D8;\n  --ss-tb-local-bg: rgba(161, 161, 170, 0.12);\n  --ss-tb-local-border: rgba(161, 161, 170, 0.32);\n  --ss-tb-backdrop: rgba(5, 7, 10, 0.7);\n  --ss-tb-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);\n}\n\nhtml[data-ss-theme=\"light\"] #ss-toolbox-ribbon,\nhtml[data-ss-theme=\"light\"] .ss-tb-bar,\nhtml[data-ss-theme=\"light\"] .ss-tb-pop,\nhtml[data-ss-theme=\"light\"] .ss-tb-palette {\n  --ss-tb-bg: #F6F4EF;\n  --ss-tb-surface: #FFFFFF;\n  --ss-tb-surface-hover: #ECE8DF;\n  --ss-tb-border: rgba(24, 24, 27, 0.14);\n  --ss-tb-border-strong: rgba(24, 24, 27, 0.26);\n  --ss-tb-ink: #18181B;\n  --ss-tb-muted: #52525B;\n  --ss-tb-accent: #D94F04;\n  --ss-tb-accent-soft: rgba(217, 79, 4, 0.11);\n  --ss-tb-live-fg: #15803D;\n  --ss-tb-live-bg: rgba(21, 128, 61, 0.1);\n  --ss-tb-live-border: rgba(21, 128, 61, 0.32);\n  --ss-tb-demo-fg: #92400E;\n  --ss-tb-demo-bg: rgba(245, 158, 11, 0.22);\n  --ss-tb-demo-border: rgba(180, 83, 9, 0.45);\n  --ss-tb-local-fg: #3F3F46;\n  --ss-tb-local-bg: rgba(63, 63, 70, 0.08);\n  --ss-tb-local-border: rgba(63, 63, 70, 0.24);\n  --ss-tb-backdrop: rgba(24, 24, 27, 0.36);\n  --ss-tb-shadow: 0 14px 36px rgba(24, 24, 27, 0.14);\n}\n\n@media (prefers-color-scheme: light) {\n  :root:not([data-ss-theme=\"dark\"]) #ss-toolbox-ribbon,\n  :root:not([data-ss-theme=\"dark\"]) .ss-tb-bar,\n  :root:not([data-ss-theme=\"dark\"]) .ss-tb-pop,\n  :root:not([data-ss-theme=\"dark\"]) .ss-tb-palette {\n    --ss-tb-bg: #F6F4EF;\n    --ss-tb-surface: #FFFFFF;\n    --ss-tb-surface-hover: #ECE8DF;\n    --ss-tb-border: rgba(24, 24, 27, 0.14);\n    --ss-tb-border-strong: rgba(24, 24, 27, 0.26);\n    --ss-tb-ink: #18181B;\n    --ss-tb-muted: #52525B;\n    --ss-tb-accent: #D94F04;\n    --ss-tb-accent-soft: rgba(217, 79, 4, 0.11);\n    --ss-tb-live-fg: #15803D;\n    --ss-tb-live-bg: rgba(21, 128, 61, 0.1);\n    --ss-tb-live-border: rgba(21, 128, 61, 0.32);\n    --ss-tb-demo-fg: #92400E;\n    --ss-tb-demo-bg: rgba(245, 158, 11, 0.22);\n    --ss-tb-demo-border: rgba(180, 83, 9, 0.45);\n    --ss-tb-local-fg: #3F3F46;\n    --ss-tb-local-bg: rgba(63, 63, 70, 0.08);\n    --ss-tb-local-border: rgba(63, 63, 70, 0.24);\n    --ss-tb-backdrop: rgba(24, 24, 27, 0.36);\n    --ss-tb-shadow: 0 14px 36px rgba(24, 24, 27, 0.14);\n  }\n}\n\n#ss-toolbox-ribbon,\n.ss-tb-bar {\n  position: sticky;\n  top: 0;\n  z-index: 9999;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  height: 40px;\n  min-height: 40px;\n  max-height: 40px;\n  padding: 0 10px;\n  margin: 0;\n  box-sizing: border-box;\n  background: var(--ss-tb-bg);\n  color: var(--ss-tb-ink);\n  border-bottom: 1px solid var(--ss-tb-border);\n  font-family: var(--ss-tb-font);\n  font-size: 11px;\n  line-height: 1;\n  white-space: nowrap;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: none;\n  -webkit-overflow-scrolling: touch;\n}\n\n#ss-toolbox-ribbon[hidden],\n.ss-tb-bar[hidden],\n.ss-tb-pop[hidden],\n.ss-tb-palette[hidden] {\n  display: none !important;\n}\n\n#ss-toolbox-ribbon::-webkit-scrollbar,\n.ss-tb-bar::-webkit-scrollbar {\n  display: none;\n}\n\n#ss-toolbox-ribbon *,\n.ss-tb-bar *,\n.ss-tb-pop *,\n.ss-tb-palette * {\n  box-sizing: border-box;\n  font-family: var(--ss-tb-font);\n}\n\n#ss-toolbox-ribbon :focus-visible,\n.ss-tb-bar :focus-visible,\n.ss-tb-pop :focus-visible,\n.ss-tb-palette :focus-visible {\n  outline: 2px solid var(--ss-tb-accent);\n  outline-offset: 2px;\n}\n\n.ss-tb-left,\n.ss-tb-center,\n.ss-tb-right {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  flex-shrink: 0;\n}\n\n.ss-tb-right {\n  margin-left: auto;\n}\n\n.ss-tb-brand {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  height: 24px;\n  padding: 0 6px;\n  border-radius: 4px;\n  background: var(--ss-tb-accent-soft);\n  border: 1px solid var(--ss-tb-accent);\n  color: var(--ss-tb-accent);\n  font-size: 11px;\n  font-weight: 700;\n  letter-spacing: 0.04em;\n  text-decoration: none;\n  flex-shrink: 0;\n}\n\n.ss-tb-hub {\n  display: inline-flex;\n  align-items: center;\n  height: 26px;\n  padding: 0 8px;\n  border-radius: 5px;\n  border: 1px solid var(--ss-tb-border);\n  background: transparent;\n  color: var(--ss-tb-ink);\n  font-size: 11px;\n  font-weight: 600;\n  text-decoration: none;\n  transition: background-color 0.14s ease, border-color 0.14s ease;\n}\n\n.ss-tb-hub:hover {\n  background: var(--ss-tb-surface-hover);\n  border-color: var(--ss-tb-border-strong);\n}\n\n.ss-tb-sync {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  height: 24px;\n  padding: 0 7px;\n  border-radius: 999px;\n  border: 1px solid var(--ss-tb-live-border);\n  background: var(--ss-tb-live-bg);\n  color: var(--ss-tb-live-fg);\n  font-size: 11px;\n  font-weight: 600;\n  line-height: 1;\n  white-space: nowrap;\n  flex-shrink: 0;\n}\n\n.ss-tb-mode {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  height: 24px;\n  padding: 0 8px;\n  border-radius: 999px;\n  border: 1px solid var(--ss-tb-border);\n  background: var(--ss-tb-surface);\n  color: var(--ss-tb-ink);\n  font-size: 11px;\n  font-weight: 700;\n  letter-spacing: 0.03em;\n  line-height: 1;\n  white-space: nowrap;\n  flex-shrink: 0;\n}\n\n.ss-tb-mode--live {\n  color: var(--ss-tb-live-fg);\n  background: var(--ss-tb-live-bg);\n  border-color: var(--ss-tb-live-border);\n}\n\n.ss-tb-mode--demo {\n  color: var(--ss-tb-demo-fg);\n  background: var(--ss-tb-demo-bg);\n  border-color: var(--ss-tb-demo-border);\n}\n\n.ss-tb-mode--local {\n  color: var(--ss-tb-local-fg);\n  background: var(--ss-tb-local-bg);\n  border-color: var(--ss-tb-local-border);\n}\n\n.ss-tb-ev {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  max-width: 240px;\n  height: 26px;\n  padding: 0 4px 0 8px;\n  border-radius: 999px;\n  border: 1px solid var(--ss-tb-border);\n  background: var(--ss-tb-surface);\n  color: var(--ss-tb-ink);\n  font-size: 11px;\n  font-variant-numeric: tabular-nums;\n  flex-shrink: 0;\n}\n\n.ss-tb-ev-link {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  max-width: 200px;\n  color: inherit;\n  text-decoration: none;\n}\n\n.ss-tb-ev-link:hover .ss-tb-ev-text {\n  color: var(--ss-tb-accent);\n}\n\n.ss-tb-ev-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 999px;\n  background: var(--ss-tb-accent);\n  flex-shrink: 0;\n}\n\n.ss-tb-ev-text {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.ss-tb-ev-clear {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  padding: 0;\n  border: 0;\n  border-radius: 999px;\n  background: transparent;\n  color: var(--ss-tb-muted);\n  font-size: 13px;\n  line-height: 1;\n  cursor: pointer;\n  flex-shrink: 0;\n}\n\n.ss-tb-ev-clear:hover {\n  background: var(--ss-tb-surface-hover);\n  color: var(--ss-tb-ink);\n}\n\n.ss-tb-phase {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  height: 26px;\n  padding: 0 8px;\n  border-radius: 5px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: var(--ss-tb-muted);\n  font-size: 11px;\n  font-weight: 600;\n  text-decoration: none;\n  cursor: pointer;\n  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;\n}\n\n.ss-tb-phase:hover,\n.ss-tb-phase[aria-expanded=\"true\"] {\n  background: var(--ss-tb-surface-hover);\n  color: var(--ss-tb-ink);\n  border-color: var(--ss-tb-border);\n}\n\n.ss-tb-phase.is-active {\n  color: var(--ss-tb-accent);\n  background: var(--ss-tb-accent-soft);\n  border-color: var(--ss-tb-accent);\n}\n\n.ss-tb-inline {\n  display: none;\n  align-items: center;\n  gap: 4px;\n  margin-left: 4px;\n  padding-left: 8px;\n  border-left: 1px solid var(--ss-tb-border);\n  flex-shrink: 0;\n}\n\n.ss-tb-inline-link {\n  display: inline-flex;\n  align-items: center;\n  height: 24px;\n  padding: 0 7px;\n  border-radius: 4px;\n  border: 1px solid transparent;\n  color: var(--ss-tb-muted);\n  font-size: 11px;\n  font-weight: 500;\n  text-decoration: none;\n  transition: background-color 0.14s ease, color 0.14s ease;\n}\n\n.ss-tb-inline-link:hover {\n  background: var(--ss-tb-surface-hover);\n  color: var(--ss-tb-ink);\n}\n\n@media (min-width: 1024px) {\n  .ss-tb-inline {\n    display: inline-flex;\n  }\n}\n\n.ss-tb-kbd,\n.ss-tb-theme {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  height: 26px;\n  padding: 0 8px;\n  border-radius: 5px;\n  border: 1px solid var(--ss-tb-border);\n  background: var(--ss-tb-surface);\n  color: var(--ss-tb-muted);\n  font-size: 11px;\n  font-weight: 600;\n  cursor: pointer;\n  flex-shrink: 0;\n  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;\n}\n\n.ss-tb-theme {\n  width: 28px;\n  padding: 0;\n  font-size: 13px;\n}\n\n.ss-tb-kbd:hover,\n.ss-tb-theme:hover {\n  background: var(--ss-tb-surface-hover);\n  color: var(--ss-tb-ink);\n  border-color: var(--ss-tb-border-strong);\n}\n\n.ss-tb-pop {\n  position: fixed;\n  z-index: 10000;\n  min-width: 256px;\n  max-width: min(320px, calc(100vw - 16px));\n  max-height: min(70vh, 420px);\n  overflow-y: auto;\n  padding: 6px;\n  border-radius: 8px;\n  border: 1px solid var(--ss-tb-border-strong);\n  background: var(--ss-tb-surface);\n  color: var(--ss-tb-ink);\n  box-shadow: var(--ss-tb-shadow);\n  font-family: var(--ss-tb-font);\n  font-size: 11px;\n}\n\n.ss-tb-pop-head {\n  padding: 4px 8px 6px;\n  font-size: 10px;\n  font-weight: 700;\n  letter-spacing: 0.08em;\n  text-transform: uppercase;\n  color: var(--ss-tb-muted);\n  border-bottom: 1px solid var(--ss-tb-border);\n  margin-bottom: 4px;\n}\n\n.ss-tb-pop-item {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  padding: 7px 8px;\n  border-radius: 6px;\n  color: var(--ss-tb-ink);\n  text-decoration: none;\n  transition: background-color 0.12s ease;\n}\n\n.ss-tb-pop-item:hover {\n  background: var(--ss-tb-surface-hover);\n}\n\n.ss-tb-pop-item.is-active {\n  background: var(--ss-tb-accent-soft);\n}\n\n.ss-tb-pop-row {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n\n.ss-tb-pop-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 999px;\n  background: transparent;\n  flex-shrink: 0;\n}\n\n.ss-tb-pop-item.is-active .ss-tb-pop-dot {\n  background: var(--ss-tb-accent);\n}\n\n.ss-tb-pop-label {\n  font-weight: 600;\n  color: var(--ss-tb-ink);\n}\n\n.ss-tb-pop-item.is-active .ss-tb-pop-label {\n  color: var(--ss-tb-accent);\n}\n\n.ss-tb-pop-note {\n  padding-left: 12px;\n  font-size: 10px;\n  color: var(--ss-tb-muted);\n}\n\n.ss-tb-pop-manage {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  margin-top: 4px;\n  padding: 7px 8px 5px;\n  border-top: 1px solid var(--ss-tb-border);\n  border-radius: 0 0 6px 6px;\n  color: var(--ss-tb-muted);\n  font-size: 11px;\n  font-weight: 600;\n  text-decoration: none;\n  transition: background-color 0.12s ease, color 0.12s ease;\n}\n\n.ss-tb-pop-manage:hover {\n  background: var(--ss-tb-surface-hover);\n  color: var(--ss-tb-ink);\n}\n\n.ss-tb-palette {\n  position: fixed;\n  inset: 0;\n  z-index: 10001;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n  padding: 12vh 16px 16px;\n  background: var(--ss-tb-backdrop);\n  font-family: var(--ss-tb-font);\n  font-size: 11px;\n}\n\n.ss-tb-palette-card {\n  width: 100%;\n  max-width: 520px;\n  max-height: 72vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  border-radius: 10px;\n  border: 1px solid var(--ss-tb-border-strong);\n  background: var(--ss-tb-surface);\n  color: var(--ss-tb-ink);\n  box-shadow: var(--ss-tb-shadow);\n}\n\n.ss-tb-palette-input-wrap {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 10px 12px;\n  border-bottom: 1px solid var(--ss-tb-border);\n}\n\n.ss-tb-palette-input {\n  width: 100%;\n  border: 0;\n  background: transparent;\n  color: var(--ss-tb-ink);\n  font-size: 12px;\n  outline: none;\n}\n\n.ss-tb-palette-input::placeholder {\n  color: var(--ss-tb-muted);\n}\n\n.ss-tb-palette-list {\n  overflow-y: auto;\n  padding: 6px;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n\n.ss-tb-palette-item {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding: 8px 10px;\n  border-radius: 6px;\n  color: var(--ss-tb-ink);\n  text-decoration: none;\n}\n\n.ss-tb-palette-item:hover,\n.ss-tb-palette-item.is-selected {\n  background: var(--ss-tb-surface-hover);\n}\n\n.ss-tb-palette-item.is-active .ss-tb-palette-name {\n  color: var(--ss-tb-accent);\n}\n\n.ss-tb-palette-main {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n\n.ss-tb-palette-name {\n  font-weight: 600;\n  white-space: nowrap;\n}\n\n.ss-tb-palette-note {\n  color: var(--ss-tb-muted);\n  font-size: 10px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.ss-tb-palette-tag {\n  font-size: 10px;\n  font-weight: 700;\n  letter-spacing: 0.06em;\n  color: var(--ss-tb-muted);\n  padding: 2px 6px;\n  border-radius: 4px;\n  border: 1px solid var(--ss-tb-border);\n  flex-shrink: 0;\n}\n\n.ss-tb-palette-empty {\n  padding: 20px 12px;\n  text-align: center;\n  color: var(--ss-tb-muted);\n}\n\n.ss-tb-palette-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 7px 12px;\n  border-top: 1px solid var(--ss-tb-border);\n  color: var(--ss-tb-muted);\n  font-size: 10px;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .ss-tb-hub,\n  .ss-tb-phase,\n  .ss-tb-inline-link,\n  .ss-tb-kbd,\n  .ss-tb-theme,\n  .ss-tb-pop-item {\n    transition: none;\n  }\n}\n\n@media print {\n  #ss-toolbox-ribbon,\n  .ss-tb-pop,\n  .ss-tb-palette {\n    display: none !important;\n  }\n}\n";
   var DEFAULT_APP_ID = "";
   var DEFAULT_HUB_ORIGIN = "https://setandsignal.com";
   var DEFAULT_CONDITIONAL = "always";
 
   var CTX_KEY = 'ss_toolbox_ctx';
   var THEME_KEY = 'ss_toolbox_theme';
+  var ACCT_KEY = 'ss_toolbox_account';
   var STYLE_ID = 'ss-toolbox-ribbon-css';
+  var MODE_DEFAULTS = {
+    live: { symbol: '\u25cf', label: 'LIVE' },
+    demo: { symbol: '\u25b2', label: 'DEMO DATA' },
+    local: { symbol: '\u25cb', label: 'LOCAL DRAFT' }
+  };
   var FULL_IDS = { advance: 1, sponsors: 1, settlement: 1, openstudio: 1, 'qr-studio': 1 };
   var MINIMAL_IDS = {
     door: 1, opentix: 1, 'clips-desk': 1, darkroom: 1, 'run-of-show': 1,
@@ -330,6 +336,108 @@
     head.appendChild(style);
   }
 
+  function normalizeAccount(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var tier = cleanStr(raw.tier).toLowerCase();
+    var enabledApps = null;
+    if (Array.isArray(raw.enabledApps)) {
+      enabledApps = [];
+      for (var i = 0; i < raw.enabledApps.length; i++) {
+        var entry = cleanStr(raw.enabledApps[i]);
+        if (entry) enabledApps.push(entry);
+      }
+    }
+    var features = null;
+    if (raw.features && typeof raw.features === 'object' && !Array.isArray(raw.features)) {
+      features = {};
+      var keys = Object.keys(raw.features);
+      for (var k = 0; k < keys.length; k++) {
+        var key = cleanStr(keys[k]);
+        if (key) features[key] = raw.features[keys[k]] !== false;
+      }
+    }
+    var syncConnected = typeof raw.syncConnected === 'boolean' ? raw.syncConnected : null;
+    var isHouseOperator = raw.isHouseOperator === true;
+    return {
+      tier: tier,
+      enabledApps: enabledApps,
+      features: features,
+      syncConnected: syncConnected,
+      isHouseOperator: isHouseOperator
+    };
+  }
+
+  function cloneAccount(acct) {
+    if (!acct) return null;
+    var featuresCopy = null;
+    if (acct.features) {
+      featuresCopy = {};
+      var keys = Object.keys(acct.features);
+      for (var k = 0; k < keys.length; k++) {
+        featuresCopy[keys[k]] = acct.features[keys[k]];
+      }
+    }
+    return {
+      tier: acct.tier,
+      enabledApps: acct.enabledApps ? acct.enabledApps.slice() : null,
+      features: featuresCopy,
+      syncConnected: acct.syncConnected,
+      isHouseOperator: acct.isHouseOperator
+    };
+  }
+
+  var currentAccount = null;
+  var rawStoredAcct = readStorage(ACCT_KEY);
+  if (rawStoredAcct) {
+    try {
+      currentAccount = normalizeAccount(JSON.parse(rawStoredAcct));
+    } catch (e) {}
+  }
+
+  var currentDataMode = null;
+
+  function isHouseAccount(acct) {
+    if (!acct) return false;
+    if (acct.tier === 'house' || acct.isHouseOperator === true) return true;
+    if (Array.isArray(acct.enabledApps) && acct.enabledApps.indexOf('*') !== -1) return true;
+    return false;
+  }
+
+  function isHubVisible() {
+    if (!currentAccount) return true;
+    return currentAccount.syncConnected !== false;
+  }
+
+  function isSyncPillVisible() {
+    return isHouseAccount(currentAccount) && isHubVisible();
+  }
+
+  function isToolVisible(app) {
+    if (!app) return false;
+    if (!currentAccount) return true;
+    if (isHouseAccount(currentAccount)) return true;
+    if (app.id === appId) return true;
+    if (Array.isArray(currentAccount.enabledApps)) {
+      return currentAccount.enabledApps.indexOf(app.id) !== -1;
+    }
+    if (currentAccount.features) {
+      if (app.feature && Object.prototype.hasOwnProperty.call(currentAccount.features, app.feature)) {
+        return currentAccount.features[app.feature] !== false;
+      }
+      return true;
+    }
+    return true;
+  }
+
+  function getVisiblePhaseApps(phase) {
+    var out = [];
+    if (!phase || !phase.apps) return out;
+    for (var i = 0; i < phase.apps.length; i++) {
+      if (isToolVisible(phase.apps[i])) out.push(phase.apps[i]);
+    }
+    return out;
+  }
+
   function clearEl(el) {
     while (el.firstChild) el.removeChild(el.firstChild);
   }
@@ -372,8 +480,9 @@
     head.textContent = phase.label;
     pop.appendChild(head);
 
-    for (var i = 0; i < phase.apps.length; i++) {
-      var app = phase.apps[i];
+    var visibleApps = getVisiblePhaseApps(phase);
+    for (var i = 0; i < visibleApps.length; i++) {
+      var app = visibleApps[i];
       var isAct = app.id === appId;
       var a = document.createElement('a');
       a.className = isAct ? 'ss-tb-pop-item is-active' : 'ss-tb-pop-item';
@@ -409,6 +518,21 @@
       pop.appendChild(a);
     }
 
+    if (currentAccount && !isHouseAccount(currentAccount)) {
+      var manageHref = sanitizeHref(hubOrigin + '/console?view=settings') || 'https://setandsignal.com/console?view=settings';
+      var manage = document.createElement('a');
+      manage.className = 'ss-tb-pop-manage';
+      manage.setAttribute('href', manageHref);
+      manage.setAttribute('target', '_self');
+      manage.setAttribute('role', 'menuitem');
+      manage.setAttribute('data-ss-tb-manage', '');
+      manage.textContent = '+ Manage apps';
+      manage.addEventListener('click', function () {
+        closePopover();
+      });
+      pop.appendChild(manage);
+    }
+
     document.body.appendChild(pop);
     popEl = pop;
 
@@ -434,13 +558,15 @@
   }
 
   function getPaletteEntries() {
-    var list = [
-      { id: 'hub', label: 'Hub Console', shortNote: 'All events & overview', tag: 'HUB' }
-    ];
+    var list = [];
+    if (isHubVisible()) {
+      list.push({ id: 'hub', label: 'Hub Console', shortNote: 'All events & overview', tag: 'HUB' });
+    }
     for (var i = 0; i < PHASES.length; i++) {
       var ph = PHASES[i];
-      for (var j = 0; j < ph.apps.length; j++) {
-        var ap = ph.apps[j];
+      var visible = getVisiblePhaseApps(ph);
+      for (var j = 0; j < visible.length; j++) {
+        var ap = visible[j];
         list.push({ id: ap.id, label: ap.label, shortNote: ap.shortNote, tag: ph.shortTag });
       }
     }
@@ -650,13 +776,23 @@
     brand.textContent = '[S&S]';
     left.appendChild(brand);
 
-    var hubLink = document.createElement('a');
-    hubLink.className = 'ss-tb-hub';
-    hubLink.setAttribute('href', buildHubHref());
-    hubLink.setAttribute('target', '_self');
-    hubLink.setAttribute('data-ss-tb-hub', '');
-    hubLink.textContent = '\u2190 Hub';
-    left.appendChild(hubLink);
+    if (isHubVisible()) {
+      var hubLink = document.createElement('a');
+      hubLink.className = 'ss-tb-hub';
+      hubLink.setAttribute('href', buildHubHref());
+      hubLink.setAttribute('target', '_self');
+      hubLink.setAttribute('data-ss-tb-hub', '');
+      hubLink.textContent = '\u2190 Hub';
+      left.appendChild(hubLink);
+    }
+
+    if (isSyncPillVisible()) {
+      var syncPill = document.createElement('span');
+      syncPill.className = 'ss-tb-sync';
+      syncPill.setAttribute('data-ss-tb-sync', '');
+      syncPill.textContent = '\u25cf Hub Sync';
+      left.appendChild(syncPill);
+    }
 
     var evTitle = stateCtx.title || stateCtx.id;
     if (evTitle) {
@@ -700,6 +836,8 @@
     var activePhaseObj = null;
     for (var i = 0; i < PHASES.length; i++) {
       (function (phase) {
+        var visibleInPhase = getVisiblePhaseApps(phase);
+        if (!visibleInPhase.length) return;
         var isAct = activePhaseId === phase.id;
         if (isAct) activePhaseObj = phase;
         var btn = document.createElement('button');
@@ -717,27 +855,40 @@
       })(PHASES[i]);
     }
 
-    if (activePhaseObj && activePhaseObj.apps && activePhaseObj.apps.length > 1) {
-      var inline = document.createElement('div');
-      inline.className = 'ss-tb-inline';
-      var shown = 0;
-      for (var s = 0; s < activePhaseObj.apps.length && shown < 3; s++) {
-        var sib = activePhaseObj.apps[s];
-        if (sib.id === appId) continue;
-        var slink = document.createElement('a');
-        slink.className = 'ss-tb-inline-link';
-        slink.setAttribute('href', buildHref(sib.id));
-        slink.setAttribute('target', '_self');
-        slink.setAttribute('data-ss-tb-tool', sib.id);
-        slink.textContent = sib.label;
-        inline.appendChild(slink);
-        shown++;
+    if (activePhaseObj) {
+      var activeVisible = getVisiblePhaseApps(activePhaseObj);
+      if (activeVisible.length > 1) {
+        var inline = document.createElement('div');
+        inline.className = 'ss-tb-inline';
+        var shown = 0;
+        for (var s = 0; s < activeVisible.length && shown < 3; s++) {
+          var sib = activeVisible[s];
+          if (sib.id === appId) continue;
+          var slink = document.createElement('a');
+          slink.className = 'ss-tb-inline-link';
+          slink.setAttribute('href', buildHref(sib.id));
+          slink.setAttribute('target', '_self');
+          slink.setAttribute('data-ss-tb-tool', sib.id);
+          slink.textContent = sib.label;
+          inline.appendChild(slink);
+          shown++;
+        }
+        if (shown > 0) center.appendChild(inline);
       }
-      if (shown > 0) center.appendChild(inline);
     }
 
     var right = document.createElement('div');
     right.className = 'ss-tb-right';
+
+    if (currentDataMode && MODE_DEFAULTS[currentDataMode.mode]) {
+      var def = MODE_DEFAULTS[currentDataMode.mode];
+      var modePill = document.createElement('span');
+      modePill.className = 'ss-tb-mode ss-tb-mode--' + currentDataMode.mode;
+      modePill.setAttribute('role', 'status');
+      modePill.setAttribute('data-ss-tb-mode', currentDataMode.mode);
+      modePill.textContent = def.symbol + ' ' + currentDataMode.label;
+      right.appendChild(modePill);
+    }
 
     var kbdBtn = document.createElement('button');
     kbdBtn.className = 'ss-tb-kbd';
@@ -821,6 +972,54 @@
     return getContext();
   }
 
+  function getAccount() {
+    return cloneAccount(currentAccount);
+  }
+
+  function setAccount(acct) {
+    if (acct === null || acct === undefined) {
+      return clearAccount();
+    }
+    var normalized = normalizeAccount(acct);
+    if (!normalized) return getAccount();
+    currentAccount = normalized;
+    writeStorage(ACCT_KEY, JSON.stringify(normalized));
+    renderRibbon();
+    if (paletteList && paletteInput) {
+      renderPaletteItems(paletteInput.value);
+    }
+    return getAccount();
+  }
+
+  function clearAccount() {
+    currentAccount = null;
+    removeStorage(ACCT_KEY);
+    renderRibbon();
+    if (paletteList && paletteInput) {
+      renderPaletteItems(paletteInput.value);
+    }
+    return null;
+  }
+
+  function getDataMode() {
+    if (!currentDataMode) return null;
+    return { mode: currentDataMode.mode, label: currentDataMode.label };
+  }
+
+  function setDataMode(mode, label) {
+    if (mode === null || mode === undefined || mode === '') {
+      currentDataMode = null;
+      renderRibbon();
+      return null;
+    }
+    var cleanMode = cleanStr(mode).toLowerCase();
+    if (!MODE_DEFAULTS[cleanMode]) return getDataMode();
+    var cleanLabel = cleanStr(label) || MODE_DEFAULTS[cleanMode].label;
+    currentDataMode = { mode: cleanMode, label: cleanLabel };
+    renderRibbon();
+    return getDataMode();
+  }
+
   function setTheme(nextTheme) {
     var clean = sanitizeTheme(nextTheme);
     if (!clean) return currentTheme;
@@ -889,6 +1088,11 @@
     getContext: getContext,
     setContext: setContext,
     clearContext: clearContext,
+    getAccount: getAccount,
+    setAccount: setAccount,
+    clearAccount: clearAccount,
+    getDataMode: getDataMode,
+    setDataMode: setDataMode,
     buildHref: buildHref,
     openPalette: openPalette,
     setTheme: setTheme,
