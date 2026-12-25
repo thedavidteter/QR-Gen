@@ -463,7 +463,24 @@
     renderAuthState();
   }
 
+  function ensureRibbonLoadedForAuth() {
+    window.__ssAuthed = Boolean(state.authenticated && state.user);
+    if (!window.__ssAuthed) return;
+    if (window.SSToolboxRibbon && typeof window.SSToolboxRibbon.refresh === 'function') {
+      window.SSToolboxRibbon.refresh();
+      return;
+    }
+    if (document.getElementById('ss-toolbox-ribbon-auth-loader')) return;
+    const s = document.createElement('script');
+    s.id = 'ss-toolbox-ribbon-auth-loader';
+    s.src = '/ss-toolbox-ribbon.js?v=20261225d';
+    s.setAttribute('data-ss-app', 'qr-studio');
+    s.setAttribute('data-ss-conditional', 'hub-or-auth');
+    document.body.appendChild(s);
+  }
+
   function renderAuthState() {
+    ensureRibbonLoadedForAuth();
     const slot = $('authSlot');
     slot.replaceChildren();
     if (state.authenticated && state.user) {
@@ -1641,42 +1658,71 @@
     } catch {
       return false;
     }
+    const eventId = String(params.get('event') || params.get('eventId') || '').trim().slice(0, 120);
     const rawUrl = params.get('url');
-    if (!rawUrl) return false;
-    let parsed;
-    try {
-      parsed = new URL(rawUrl.trim());
-    } catch {
-      return false;
+    const rawTitle = params.get('title') || params.get('label') || '';
+    const rawDate = String(params.get('date') || '').trim().slice(0, 80);
+    const rawVenue = String(params.get('venue') || '').trim().slice(0, 120);
+
+    let resolvedUrl = '';
+    if (rawUrl) {
+      try {
+        const parsed = new URL(rawUrl.trim());
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          resolvedUrl = '';
+        } else {
+          resolvedUrl = parsed.href;
+        }
+      } catch {}
+    } else if (eventId) {
+      resolvedUrl = `https://setandsignal.com/n/${encodeURIComponent(eventId)}`;
     }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return false;
+
+    const cleanLabel = rawTitle.trim().slice(0, 140);
+    if (!resolvedUrl && !cleanLabel && !eventId && !rawDate && !rawVenue) return false;
+
+    if (resolvedUrl) {
+      state.payloadType = 'url';
+      document.querySelectorAll('[data-payloadtype]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.payloadtype === 'url');
+      });
+      document.querySelectorAll('.payload-pane').forEach((pane) => {
+        pane.hidden = true;
+      });
+      const urlWrap = $('urlFieldWrap');
+      if (urlWrap) urlWrap.hidden = false;
+      const destInput = $('destUrl');
+      if (destInput) destInput.value = resolvedUrl;
     }
 
-    state.payloadType = 'url';
-    document.querySelectorAll('[data-payloadtype]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.payloadtype === 'url');
-    });
-    document.querySelectorAll('.payload-pane').forEach((pane) => {
-      pane.hidden = true;
-    });
+    if (cleanLabel) {
+      const titleInput = $('linkTitle');
+      if (titleInput) titleInput.value = cleanLabel;
+      const captionInput = $('qrCaption');
+      if (captionInput) captionInput.value = cleanLabel.slice(0, 80);
+    }
 
-    const destInput = $('destUrl');
-    if (destInput) destInput.value = parsed.href;
+    if (rawDate || rawVenue) {
+      const subInput = $('qrSubCaption');
+      if (subInput && !subInput.value.trim()) {
+        subInput.value = [rawDate, rawVenue].filter(Boolean).join(' · ').slice(0, 80);
+      }
+    }
 
-    const rawLabel = params.get('label');
-    if (rawLabel) {
-      const cleanLabel = rawLabel.trim().slice(0, 140);
-      if (cleanLabel) {
-        const titleInput = $('linkTitle');
-        if (titleInput) titleInput.value = cleanLabel;
-        const captionInput = $('qrCaption');
-        if (captionInput) captionInput.value = cleanLabel.slice(0, 80);
+    if (window.SSToolboxRibbon && typeof window.SSToolboxRibbon.setContext === 'function') {
+      if (eventId || cleanLabel || rawDate || rawVenue) {
+        window.SSToolboxRibbon.setContext({
+          id: eventId,
+          title: cleanLabel,
+          date: rawDate,
+          venue: rawVenue,
+          eventUrl: resolvedUrl,
+        });
       }
     }
 
     const notice = $('prefillNotice');
-    if (notice) {
+    if (notice && (resolvedUrl || cleanLabel)) {
       notice.textContent = 'Pre-filled link ready to download or customize';
       notice.hidden = false;
     }
