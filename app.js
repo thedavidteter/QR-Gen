@@ -1355,6 +1355,8 @@
     updateBatchPreview();
   }
 
+  const jumpBatchBtn = $('jumpBatchBtn');
+  if (jumpBatchBtn) jumpBatchBtn.addEventListener('click', () => switchTab('batch'));
   $('addArea').addEventListener('click', () => addAreaRow('', '', true));
 
   const csvFileInput = $('batchCsvFile');
