@@ -570,6 +570,10 @@
     if (e.target.id === 'destUrl' || e.target.id === 'customSlug') {
       state.lastCreatedLink = null;
       $('createdResultBox').hidden = true;
+      if (e.target.id === 'destUrl') {
+        const prefillNotice = $('prefillNotice');
+        if (prefillNotice) prefillNotice.hidden = true;
+      }
     }
     if (e.target.id === 'qrColor' || e.target.id === 'qrAccent' || e.target.id === 'qrAccentMix') {
       $('paletteLabel').textContent = 'Custom';
@@ -1141,7 +1145,7 @@
     if (!state.links.length) {
       renderAnalyticsFtu();
       const tr = el('tr');
-      const td = el('td', { colspan: '7', style: 'text-align:center;color:#575b60;padding:24px;' }, 'No links yet — switch to Dynamic Link in Design QR Code to save your first tracked link.');
+      const td = el('td', { colspan: '7', className: 'table-empty' }, 'No links yet — switch to Dynamic Link in Design QR Code to save your first tracked link.');
       tr.appendChild(td);
       tbody.appendChild(tr);
       return;
@@ -1630,8 +1634,59 @@
     $('batchStatus').textContent = 'Sheets cleared.';
   });
 
+  function applyUrlPrefill() {
+    let params;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch {
+      return false;
+    }
+    const rawUrl = params.get('url');
+    if (!rawUrl) return false;
+    let parsed;
+    try {
+      parsed = new URL(rawUrl.trim());
+    } catch {
+      return false;
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
+
+    state.payloadType = 'url';
+    document.querySelectorAll('[data-payloadtype]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.payloadtype === 'url');
+    });
+    document.querySelectorAll('.payload-pane').forEach((pane) => {
+      pane.hidden = true;
+    });
+
+    const destInput = $('destUrl');
+    if (destInput) destInput.value = parsed.href;
+
+    const rawLabel = params.get('label');
+    if (rawLabel) {
+      const cleanLabel = rawLabel.trim().slice(0, 140);
+      if (cleanLabel) {
+        const titleInput = $('linkTitle');
+        if (titleInput) titleInput.value = cleanLabel;
+        const captionInput = $('qrCaption');
+        if (captionInput) captionInput.value = cleanLabel.slice(0, 80);
+      }
+    }
+
+    const notice = $('prefillNotice');
+    if (notice) {
+      notice.textContent = 'Pre-filled link ready to download or customize';
+      notice.hidden = false;
+    }
+    updateCreatePreview();
+    return true;
+  }
+
   // Boot
   syncLogoControls();
   applyBatchPreset('event');
+  applyUrlPrefill();
   loadSession();
 })();
