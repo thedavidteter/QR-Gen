@@ -23,6 +23,8 @@ function escapeHtml(value: string): string {
  */
 export const UI_RESILIENCE_CSS = `
 :root {
+  color-scheme: light dark;
+  interpolate-size: allow-keywords;
   --ss-ui-bg: #faf9f6;
   --ss-ui-surface: #ffffff;
   --ss-ui-surface-alt: #f3f1ec;
@@ -31,12 +33,16 @@ export const UI_RESILIENCE_CSS = `
   --ss-ui-border: rgba(23, 21, 15, 0.16);
   --ss-ui-accent: #ff6600;
   --ss-ui-accent-ink: #ffffff;
+  --ss-ui-scrollbar-thumb: #6b665c;
+  --ss-ui-scrollbar-track: #f3f1ec;
   --ss-ui-danger-bg: #fef2f2;
   --ss-ui-danger-border: #dc2626;
   --ss-ui-danger-ink: #7f1d1d;
   --ss-ui-focus: #2563eb;
   --ss-ui-skeleton-base: #e7e5df;
   --ss-ui-skeleton-hi: #f5f4f0;
+  accent-color: var(--ss-ui-accent);
+  scrollbar-color: var(--ss-ui-scrollbar-thumb) var(--ss-ui-scrollbar-track);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -49,6 +55,8 @@ export const UI_RESILIENCE_CSS = `
     --ss-ui-border: rgba(243, 241, 234, 0.18);
     --ss-ui-accent: #ff7a1f;
     --ss-ui-accent-ink: #14120d;
+    --ss-ui-scrollbar-thumb: #8f897c;
+    --ss-ui-scrollbar-track: #24221e;
     --ss-ui-danger-bg: #3b1214;
     --ss-ui-danger-border: #f87171;
     --ss-ui-danger-ink: #fee2e2;
@@ -56,6 +64,77 @@ export const UI_RESILIENCE_CSS = `
     --ss-ui-skeleton-base: #2a2823;
     --ss-ui-skeleton-hi: #38352e;
   }
+}
+
+@supports not (scrollbar-color: auto) {
+  :root {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ss-ui-scrollbar-thumb);
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--ss-ui-scrollbar-track);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  text-wrap: balance;
+}
+
+p,
+blockquote,
+li {
+  text-wrap: pretty;
+}
+
+input:not([type="range"]):user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: var(--ss-ui-danger-border);
+  outline-color: var(--ss-ui-danger-border);
+}
+
+input:not([type="range"]):user-valid,
+textarea:user-valid,
+select:user-valid {
+  border-color: #16a34a;
+}
+
+textarea.ss-autosize {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 3lh;
+  max-block-size: 12lh;
+}
+
+input.ss-autosize,
+select.ss-autosize {
+  field-sizing: content;
+  width: auto;
+  min-inline-size: 12ch;
+  max-inline-size: 50ch;
+}
+
+.ss-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 380px;
 }
 
 html,
@@ -237,41 +316,60 @@ code {
 }
 
 progress.ss-progress-bar {
-  -webkit-appearance: none;
   appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  container-type: inline-size;
+  --ss-progress-radius: 999px;
+  --ss-progress-indeterminate-size: 34%;
+  --ss-progress-indeterminate-duration: 1.5s;
   width: 100%;
   height: 10px;
-  border: 1px solid var(--ss-ui-border);
-  border-radius: 999px;
+  border-radius: var(--ss-progress-radius);
   background: var(--ss-ui-surface-alt);
-  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--ss-ui-border);
+}
+
+progress.ss-progress-bar:dir(rtl) {
+  --ss-progress-indeterminate-animation: ss-progress-indeterminate var(--ss-progress-indeterminate-duration) infinite linear reverse;
+}
+
+progress.ss-progress-bar:indeterminate {
+  --ss-progress-animation: var(
+    --ss-progress-indeterminate-animation,
+    ss-progress-indeterminate var(--ss-progress-indeterminate-duration) infinite linear
+  );
 }
 
 progress.ss-progress-bar::-webkit-progress-bar {
-  background: var(--ss-ui-surface-alt);
-  border-radius: 999px;
+  background: transparent;
 }
 
 progress.ss-progress-bar::-webkit-progress-value {
   background: var(--ss-ui-accent);
-  border-radius: 999px;
-  transition: width 0.2s ease;
+  border-radius: var(--ss-progress-radius);
+  transition: inline-size 0.3s ease;
+  animation: var(--ss-progress-animation, revert-rule);
 }
 
 progress.ss-progress-bar::-moz-progress-bar {
   background: var(--ss-ui-accent);
-  border-radius: 999px;
+  border-radius: var(--ss-progress-radius);
+  transition: inline-size 0.3s ease;
+  animation: var(--ss-progress-animation, revert-rule);
 }
 
-progress.ss-progress-bar:indeterminate {
-  background: linear-gradient(
-    90deg,
-    var(--ss-ui-surface-alt) 25%,
-    var(--ss-ui-accent) 50%,
-    var(--ss-ui-surface-alt) 75%
-  );
-  background-size: 200% 100%;
-  animation: ss-shimmer 1.25s linear infinite;
+@keyframes ss-progress-indeterminate {
+  from, to {
+    inline-size: var(--ss-progress-indeterminate-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
 }
 
 @keyframes ss-indeterminate {
@@ -509,12 +607,15 @@ progress.ss-progress-bar:indeterminate {
 @media (prefers-reduced-motion: reduce) {
   .ss-skeleton,
   .ss-spinner,
-  .ss-progress[data-indeterminate="true"] .ss-progress-fill,
-  progress.ss-progress-bar:indeterminate {
+  .ss-progress[data-indeterminate="true"] .ss-progress-fill {
     animation: none;
+  }
+  progress.ss-progress-bar {
+    --ss-progress-indeterminate-duration: 10s;
   }
   .ss-progress-fill,
   progress.ss-progress-bar::-webkit-progress-value,
+  progress.ss-progress-bar::-moz-progress-bar,
   .ss-is-busy {
     transition: none;
   }
@@ -664,13 +765,18 @@ export function renderFtuCardHtml(opts: FtuCardHtmlOptions): string {
 /** Verbatim copy of src/ui/ss-ui.js for SSR/Worker serving without static file reads. */
 export const SS_UI_JS = `/* ss-ui.js — Zero-dependency UI resilience & onboarding runtime (MIT).
  * Pure DOM node builder (createElement / textContent only). Safe for strict CSP & white-label consumers.
- * Exposes window.SSUI: setBusy, setProgress, setIndeterminate, showAlert, clearAlert, renderFtu.
+ * Exposes window.SSUI: setBusy, setProgress, setIndeterminate, showAlert, clearAlert, renderFtu,
+ *                      isImeComposing, bindLightDismiss.
  */
 (function (global) {
   'use strict';
 
   function clearChildren(node) {
     if (!node) return;
+    if (typeof node.replaceChildren === 'function') {
+      node.replaceChildren();
+      return;
+    }
     while (node.firstChild) {
       node.removeChild(node.firstChild);
     }
@@ -681,6 +787,47 @@ export const SS_UI_JS = `/* ss-ui.js — Zero-dependency UI resilience & onboard
     if (className) el.className = className;
     if (text !== undefined && text !== null) el.textContent = String(text);
     return el;
+  }
+
+  /** Guard custom Enter-to-submit handlers against active IME composition (incl. Safari keyCode 229). */
+  function isImeComposing(event) {
+    if (!event) return false;
+    var native = event.nativeEvent || event;
+    return Boolean(event.isComposing || native.isComposing || event.keyCode === 229 || native.keyCode === 229);
+  }
+
+  /**
+   * Light-dismiss fallback for native <dialog closedby="any"> in browsers lacking closedBy.
+   * Uses pointerdown+pointerup bounding-box checks (never e.target === dialog).
+   */
+  function bindLightDismiss(dialog) {
+    if (!dialog || typeof dialog.addEventListener !== 'function') return function () {};
+    if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) {
+      return function () {};
+    }
+    var pressedOutside = false;
+    function isOutside(e) {
+      if (typeof dialog.getBoundingClientRect !== 'function') return false;
+      var r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    }
+    function onDown(e) {
+      pressedOutside = dialog.open && isOutside(e);
+    }
+    function onUp(e) {
+      if (pressedOutside && dialog.open && isOutside(e) && typeof dialog.close === 'function') {
+        dialog.close();
+      }
+      pressedOutside = false;
+    }
+    dialog.addEventListener('pointerdown', onDown);
+    dialog.addEventListener('pointerup', onUp);
+    return function () {
+      if (typeof dialog.removeEventListener === 'function') {
+        dialog.removeEventListener('pointerdown', onDown);
+        dialog.removeEventListener('pointerup', onUp);
+      }
+    };
   }
 
   function setBusy(el, busy, label) {
@@ -768,19 +915,30 @@ export const SS_UI_JS = `/* ss-ui.js — Zero-dependency UI resilience & onboard
     }
   }
 
+  function ensureAlertRegion(container) {
+    if (!container || typeof container.setAttribute !== 'function') return;
+    if (!container.getAttribute('role')) {
+      container.setAttribute('role', 'alert');
+    }
+    if (!container.getAttribute('aria-live')) {
+      container.setAttribute('aria-live', 'assertive');
+    }
+  }
+
   function clearAlert(container) {
     if (!container) return;
+    ensureAlertRegion(container);
     clearChildren(container);
   }
 
   function showAlert(container, opts) {
     if (!container) return null;
     var cfg = opts || {};
+    ensureAlertRegion(container);
     clearChildren(container);
 
     var banner = makeEl('div', 'ss-alert');
     banner.setAttribute('role', 'alert');
-    banner.setAttribute('aria-live', 'assertive');
 
     var body = makeEl('div', 'ss-alert-body ss-min-0');
     if (cfg.title) {
@@ -879,7 +1037,9 @@ export const SS_UI_JS = `/* ss-ui.js — Zero-dependency UI resilience & onboard
     setIndeterminate: setIndeterminate,
     showAlert: showAlert,
     clearAlert: clearAlert,
-    renderFtu: renderFtu
+    renderFtu: renderFtu,
+    isImeComposing: isImeComposing,
+    bindLightDismiss: bindLightDismiss
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 `

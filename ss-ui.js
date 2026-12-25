@@ -1,12 +1,17 @@
 /* ss-ui.js — Zero-dependency UI resilience & onboarding runtime (MIT).
  * Pure DOM node builder (createElement / textContent only). Safe for strict CSP & white-label consumers.
- * Exposes window.SSUI: setBusy, setProgress, setIndeterminate, showAlert, clearAlert, renderFtu.
+ * Exposes window.SSUI: setBusy, setProgress, setIndeterminate, showAlert, clearAlert, renderFtu,
+ *                      isImeComposing, bindLightDismiss.
  */
 (function (global) {
   'use strict';
 
   function clearChildren(node) {
     if (!node) return;
+    if (typeof node.replaceChildren === 'function') {
+      node.replaceChildren();
+      return;
+    }
     while (node.firstChild) {
       node.removeChild(node.firstChild);
     }
@@ -17,6 +22,47 @@
     if (className) el.className = className;
     if (text !== undefined && text !== null) el.textContent = String(text);
     return el;
+  }
+
+  /** Guard custom Enter-to-submit handlers against active IME composition (incl. Safari keyCode 229). */
+  function isImeComposing(event) {
+    if (!event) return false;
+    var native = event.nativeEvent || event;
+    return Boolean(event.isComposing || native.isComposing || event.keyCode === 229 || native.keyCode === 229);
+  }
+
+  /**
+   * Light-dismiss fallback for native <dialog closedby="any"> in browsers lacking closedBy.
+   * Uses pointerdown+pointerup bounding-box checks (never e.target === dialog).
+   */
+  function bindLightDismiss(dialog) {
+    if (!dialog || typeof dialog.addEventListener !== 'function') return function () {};
+    if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) {
+      return function () {};
+    }
+    var pressedOutside = false;
+    function isOutside(e) {
+      if (typeof dialog.getBoundingClientRect !== 'function') return false;
+      var r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    }
+    function onDown(e) {
+      pressedOutside = dialog.open && isOutside(e);
+    }
+    function onUp(e) {
+      if (pressedOutside && dialog.open && isOutside(e) && typeof dialog.close === 'function') {
+        dialog.close();
+      }
+      pressedOutside = false;
+    }
+    dialog.addEventListener('pointerdown', onDown);
+    dialog.addEventListener('pointerup', onUp);
+    return function () {
+      if (typeof dialog.removeEventListener === 'function') {
+        dialog.removeEventListener('pointerdown', onDown);
+        dialog.removeEventListener('pointerup', onUp);
+      }
+    };
   }
 
   function setBusy(el, busy, label) {
@@ -104,19 +150,30 @@
     }
   }
 
+  function ensureAlertRegion(container) {
+    if (!container || typeof container.setAttribute !== 'function') return;
+    if (!container.getAttribute('role')) {
+      container.setAttribute('role', 'alert');
+    }
+    if (!container.getAttribute('aria-live')) {
+      container.setAttribute('aria-live', 'assertive');
+    }
+  }
+
   function clearAlert(container) {
     if (!container) return;
+    ensureAlertRegion(container);
     clearChildren(container);
   }
 
   function showAlert(container, opts) {
     if (!container) return null;
     var cfg = opts || {};
+    ensureAlertRegion(container);
     clearChildren(container);
 
     var banner = makeEl('div', 'ss-alert');
     banner.setAttribute('role', 'alert');
-    banner.setAttribute('aria-live', 'assertive');
 
     var body = makeEl('div', 'ss-alert-body ss-min-0');
     if (cfg.title) {
@@ -215,6 +272,8 @@
     setIndeterminate: setIndeterminate,
     showAlert: showAlert,
     clearAlert: clearAlert,
-    renderFtu: renderFtu
+    renderFtu: renderFtu,
+    isImeComposing: isImeComposing,
+    bindLightDismiss: bindLightDismiss
   };
 })(typeof window !== 'undefined' ? window : globalThis);
