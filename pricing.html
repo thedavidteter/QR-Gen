@@ -81,14 +81,15 @@
     code { overflow-wrap: anywhere; max-width: 100%; }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
     .wrap { max-width: 1000px; margin: 0 auto; padding: 0 22px; }
     header { background: var(--sheet); border-bottom: 1px solid var(--rule); }
-    .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 22px; flex-wrap: wrap; }
-    .brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 700; font-size: 16px; color: var(--ink); }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 12px 22px; flex-wrap: wrap; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; min-height: 44px; font-weight: 700; font-size: 16px; color: var(--ink); }
     .brand:hover { text-decoration: none; }
     .brand-logo { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; display: block; }
-    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; flex-wrap: wrap; }
-    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links { display: flex; align-items: center; gap: 6px 14px; font-size: 14px; flex-wrap: wrap; }
+    .nav-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--muted); font-weight: 500; }
     .nav-links a:hover { color: var(--ink); }
     .nav-links a.btn-primary { color: #ffffff; }
     .btn { display: inline-block; padding: 10px 18px; border-radius: 8px; font-weight: 700; font-size: 14px; border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink); text-align: center; }
@@ -143,7 +144,7 @@
         <a href="/about">How it works</a>
         <a href="/pricing">Pricing</a>
         <a href="/help">Help</a>
-        <a class="btn btn-primary btn-sm" href="/">Open Designer</a>
+        <a class="btn btn-sm" href="/">Open Designer</a>
       </nav>
     </div>
   </header>
