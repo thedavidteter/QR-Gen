@@ -153,7 +153,7 @@
 
     _render() {
       if (!this._root) return;
-      while (this._root.firstChild) this._root.removeChild(this._root.firstChild);
+      this._root.replaceChildren();
 
       var accent = String(this.getAttribute('accent') || '#111827');
       var currency = this.getAttribute('currency') || 'USD';

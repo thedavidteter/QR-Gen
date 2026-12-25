@@ -14,6 +14,7 @@ export interface SeoMetaOptions {
   ogType?: 'website' | 'article'
   twitterCard?: 'summary_large_image' | 'summary'
   noindex?: boolean
+  colorScheme?: string | null
   themeColorLight?: string
   themeColorDark?: string
   jsonLd?: ReadonlyArray<Record<string, unknown>>
@@ -155,6 +156,10 @@ export function renderSeoHeadTags(opts: SeoMetaOptions): string {
     `<link rel="canonical" href="${escapeHtmlAttr(url)}">`,
     `<meta name="robots" content="${opts.noindex ? 'noindex,nofollow' : 'index,follow'}">`,
   ]
+
+  if (opts.colorScheme !== null) {
+    lines.push(`<meta name="color-scheme" content="${escapeHtmlAttr(opts.colorScheme || 'light dark')}">`)
+  }
 
   if (opts.themeColorLight) {
     lines.push(`<meta name="theme-color" media="(prefers-color-scheme: light)" content="${escapeHtmlAttr(opts.themeColorLight)}">`)
