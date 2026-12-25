@@ -1518,3 +1518,39 @@ test('QR-Gen dormant checkout (503), [app:qr-gen] origin tags, fail-closed webho
   assert.equal(sumBody.counts.paidOrgs, 1);
   assert.equal(sumBody.metrics.mrrCents, 2900);
 });
+
+test('QREngine generates valid pure-JS PDF 1.4, parses batch CSV cleanly, and keeps community branding clean', async () => {
+  const vm = await import('node:vm');
+  const ctx = { globalThis: null };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(readFileSync(resolve(ROOT, 'qrcode-generator.js'), 'utf8'), ctx);
+  vm.runInContext(readFileSync(resolve(ROOT, 'qr-engine.js'), 'utf8'), ctx);
+
+  const pdf = ctx.QREngine.buildPrintPdfString('https://example.com/show', {
+    headerText: 'DOORS OPEN',
+    caption: 'Scan for Schedule',
+    subCaption: 'example.com/show',
+    sizeIn: 3,
+  });
+  assert.match(pdf, /^%PDF-1\.4\n/);
+  assert.match(pdf, /%%EOF\n$/);
+  assert.match(pdf, /re f/);
+  assert.match(pdf, /DOORS OPEN/);
+
+  const rows = ctx.QREngine.parseBatchCsv(
+    'label,url,zone\n"Table, 1",https://example.com/1,Main Floor\nTable 2,https://example.com/2,Balcony\n\n',
+    200,
+  );
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].label, 'Table, 1');
+  assert.equal(rows[0].areaName, 'Main Floor');
+  assert.equal(rows[1].areaName, 'Balcony');
+
+  const indexHtml = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
+  assert.match(indexHtml, /id="downloadPdfBtn"/);
+  assert.match(indexHtml, /id="generateCsvSheetsBtn"/);
+  assert.match(indexHtml, /Get Free Dynamic Links/);
+  assert.doesNotMatch(indexHtml, /\b(donnie|taylor|houndsandhouses|teter)\b/i);
+});
