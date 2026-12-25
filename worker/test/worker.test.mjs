@@ -1553,3 +1553,28 @@ test('QREngine generates valid pure-JS PDF 1.4, parses batch CSV cleanly, and ke
   assert.match(indexHtml, /Get Free Dynamic Links/);
   assert.doesNotMatch(indexHtml, /\b(donnie|taylor|houndsandhouses|teter)\b/i);
 });
+
+test('301-redirects .html URLs preserving query strings and keeps ribbon conditional v20261225e', async () => {
+  const { env } = makeEnv();
+  for (const [from, to] of [
+    ['/index.html', '/'],
+    ['/about.html', '/about'],
+    ['/pricing.html', '/pricing'],
+  ]) {
+    for (const method of ['GET', 'HEAD']) {
+      const res = await worker.fetch(
+        new Request(`https://qr.setandsignal.com${from}?from=hub&theme=light`, { method }),
+        env,
+      );
+      assert.equal(res.status, 301, `${method} ${from}`);
+      assert.equal(res.headers.get('location'), `${to}?from=hub&theme=light`);
+    }
+  }
+  const indexHtml = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
+  const appJs = readFileSync(resolve(ROOT, 'app.js'), 'utf8');
+  assert.match(indexHtml, /\/ss-toolbox-ribbon\.js\?v=20261225e"[^>]*data-ss-conditional="hub-or-auth"/);
+  assert.match(appJs, /\/ss-toolbox-ribbon\.js\?v=20261225e/);
+  assert.match(appJs, /setAccount\(/);
+  assert.match(appJs, /setDataMode\('live'\)/);
+  assert.match(appJs, /setDataMode\('local'\)/);
+});

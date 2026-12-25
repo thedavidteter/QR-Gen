@@ -61,6 +61,28 @@ export default {
     const version = nonEmpty(env.APP_VERSION) ?? DEFAULT_APP_VERSION;
     const hasDb = Boolean(env.DB);
 
+    if (
+      (method === 'GET' || method === 'HEAD') &&
+      !pathname.startsWith('/api/') &&
+      !pathname.startsWith('/auth/')
+    ) {
+      const cleanRedirectMap: Record<string, string> = {
+        '/index.html': '/',
+        '/about.html': '/about',
+        '/pricing.html': '/pricing',
+      };
+      const cleanTarget = cleanRedirectMap[pathname];
+      if (cleanTarget) {
+        return new Response(null, {
+          status: 301,
+          headers: {
+            location: cleanTarget + url.search,
+            'cache-control': 'public, max-age=3600',
+          },
+        });
+      }
+    }
+
     if (pathname === '/health') {
       if (method !== 'GET' && method !== 'HEAD') {
         return jsonResponse({ error: 'method_not_allowed' }, 405, method);

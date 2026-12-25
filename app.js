@@ -463,19 +463,50 @@
     renderAuthState();
   }
 
+  function syncRibbonAccountAndMode() {
+    const ribbon = window.SSToolboxRibbon;
+    if (!ribbon) return;
+    if (state.authenticated && state.user) {
+      if (typeof ribbon.setAccount === 'function') {
+        ribbon.setAccount({
+          tier: state.user.plan || state.user.tier || (state.user.isOperator ? 'house' : ''),
+          enabledApps: Array.isArray(state.user.enabledApps) ? state.user.enabledApps : null,
+          features: state.user.features && typeof state.user.features === 'object' ? state.user.features : null,
+          syncConnected: Boolean(state.user.orgSlug && state.user.orgSlug !== 'default'),
+          isHouseOperator: Boolean(state.user.isOperator === true),
+        });
+      }
+      if (typeof ribbon.setDataMode === 'function') {
+        ribbon.setDataMode('live');
+      }
+    } else {
+      if (typeof ribbon.clearAccount === 'function') {
+        ribbon.clearAccount();
+      }
+      if (typeof ribbon.setDataMode === 'function') {
+        ribbon.setDataMode('local');
+      }
+    }
+  }
+
   function ensureRibbonLoadedForAuth() {
     window.__ssAuthed = Boolean(state.authenticated && state.user);
-    if (!window.__ssAuthed) return;
+    if (!window.__ssAuthed) {
+      // Bare `/` stays ribbon-free for anonymous visitors; only update when already mounted (hub-linked).
+      syncRibbonAccountAndMode();
+      return;
+    }
     if (window.SSToolboxRibbon && typeof window.SSToolboxRibbon.refresh === 'function') {
-      window.SSToolboxRibbon.refresh();
+      syncRibbonAccountAndMode();
       return;
     }
     if (document.getElementById('ss-toolbox-ribbon-auth-loader')) return;
     const s = document.createElement('script');
     s.id = 'ss-toolbox-ribbon-auth-loader';
-    s.src = '/ss-toolbox-ribbon.js?v=20261225d';
+    s.src = '/ss-toolbox-ribbon.js?v=20261225e';
     s.setAttribute('data-ss-app', 'qr-studio');
     s.setAttribute('data-ss-conditional', 'hub-or-auth');
+    s.addEventListener('load', syncRibbonAccountAndMode);
     document.body.appendChild(s);
   }
 
