@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f2eb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0d10">
   <title>QR Studio — Free QR Code Designer, Logos &amp; Dynamic Shortlinks</title>
@@ -79,9 +80,7 @@
         <span class="ss-progress-label-text ss-truncate">Checking QR Studio workspace…</span>
         <span class="ss-progress-value">Loading...</span>
       </div>
-      <div class="ss-progress" role="progressbar" aria-label="Checking QR Studio workspace" aria-valuemin="0" aria-valuemax="100" data-indeterminate="true">
-        <div class="ss-progress-fill"></div>
-      </div>
+      <progress class="ss-progress-bar" max="100" aria-label="Checking QR Studio workspace"></progress>
     </div>
 
     <!-- TAB 1: DESIGN QR CODE -->
@@ -590,9 +589,7 @@
               <span class="ss-progress-label-text ss-truncate">Generating printable QR labels…</span>
               <span class="ss-progress-value" id="batchProgressValue">0% (0/0)</span>
             </div>
-            <div id="batchProgressBar" class="ss-progress" role="progressbar" aria-label="Generating printable QR labels" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <div class="ss-progress-fill"></div>
-            </div>
+            <progress id="batchProgressBar" class="ss-progress-bar" max="100" value="0" aria-label="Generating printable QR labels"></progress>
           </div>
           <p class="status-note" id="batchStatus" role="status" aria-live="polite"></p>
         </form>
@@ -650,9 +647,7 @@
           <span class="ss-progress-label-text ss-truncate">Loading links &amp; scan analytics…</span>
           <span class="ss-progress-value">Loading...</span>
         </div>
-        <div class="ss-progress" role="progressbar" aria-label="Loading links and scan analytics" aria-valuemin="0" aria-valuemax="100" data-indeterminate="true">
-          <div class="ss-progress-fill"></div>
-        </div>
+        <progress class="ss-progress-bar" max="100" aria-label="Loading links and scan analytics"></progress>
       </div>
 
       <div id="analyticsFtuWrap" style="margin:16px 0;" hidden></div>

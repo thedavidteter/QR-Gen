@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f2eb" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0d10" />
   <title>QR Studio — Pricing</title>
@@ -27,6 +28,9 @@
   <style>
     :root {
       color-scheme: light dark;
+      interpolate-size: allow-keywords;
+      --scrollbar-thumb: #666158;
+      --scrollbar-track: #e6e0d3;
       --paper: #f5f2eb;
       --sheet: #ffffff;
       --ink: #16181a;
@@ -42,6 +46,8 @@
     }
     @media (prefers-color-scheme: dark) {
       :root {
+        --scrollbar-thumb: #8a909e;
+        --scrollbar-track: #2a2f3a;
         --paper: #0c0d10;
         --sheet: #15171c;
         --ink: #f3f4f6;
@@ -54,6 +60,19 @@
         --accent-border: rgba(253, 164, 175, 0.36);
       }
     }
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition { navigation: auto; }
+    }
+    html {
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+    @supports not (scrollbar-color: auto) {
+      html::-webkit-scrollbar { width: 12px; height: 12px; }
+      html::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }
+      html::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+    }
+    h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
+    p, blockquote { text-wrap: pretty; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
