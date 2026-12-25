@@ -479,7 +479,7 @@
       slot.appendChild(pill);
     } else {
       slot.appendChild(
-        el('a', { href: '/auth/hub?next=/', className: 'btn-primary btn-sm' }, 'Free Dynamic Links'),
+        el('a', { href: '/auth/hub?next=/', className: 'btn-secondary btn-sm' }, 'Free Dynamic Links'),
       );
     }
 
