@@ -33,6 +33,7 @@ import { QR_HELP_HTML } from './help-page.ts';
 import { ogCardPngResponse } from './og-card.ts';
 import { PLATFORM_CORE_VERSION } from './platform-core/index.ts';
 import { renderRobotsTxt, renderSitemapXml, textResponse } from './platform-core/seo/robots-sitemap.ts';
+import { handleAutomationManifest, handleMcpDiscovery, handleOEmbed } from './discovery.ts';
 
 export type { Env };
 export { checkPlatformAdminAuth, checkPlatformAdminAuthAsync };
@@ -113,6 +114,9 @@ export default {
             robots: '/robots.txt',
             sitemap: '/sitemap.xml',
             ogCard: '/og-card.png',
+            mcpDiscovery: '/.well-known/mcp.json',
+            automationManifest: '/api/automation/manifest',
+            oembed: '/api/oembed',
             platformCoreVersion: PLATFORM_CORE_VERSION,
             shortlink: '/r/:code',
             qrRedirect: '/q/:code',
@@ -150,6 +154,21 @@ export default {
           'cache-control': 'public, max-age=60',
         },
       );
+    }
+
+    if (pathname === '/.well-known/mcp.json') {
+      const publicOrigin = nonEmpty(env.PUBLIC_ORIGIN) ?? DEFAULT_PUBLIC_ORIGIN;
+      return handleMcpDiscovery(request, publicOrigin);
+    }
+
+    if (pathname === '/api/automation/manifest') {
+      const publicOrigin = nonEmpty(env.PUBLIC_ORIGIN) ?? DEFAULT_PUBLIC_ORIGIN;
+      return handleAutomationManifest(request, publicOrigin);
+    }
+
+    if (pathname === '/api/oembed') {
+      const publicOrigin = nonEmpty(env.PUBLIC_ORIGIN) ?? DEFAULT_PUBLIC_ORIGIN;
+      return handleOEmbed(request, publicOrigin);
     }
 
     if (pathname === '/embed/ss-checkout.js') {
