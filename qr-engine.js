@@ -625,6 +625,140 @@
       + '</body></html>';
   }
 
+  function pdfEsc(str) {
+    return String(str == null ? '' : str)
+      .replace(/[^\x20-\x7e]/g, ' ')
+      .replace(/\\/g, '\\\\')
+      .replace(/\(/g, '\\(')
+      .replace(/\)/g, '\\)');
+  }
+
+  function hexToPdfRgb(hex) {
+    var rgb = hexToRgb(normalizeHex(hex, '#16181a'));
+    return (rgb[0] / 255).toFixed(3) + ' ' + (rgb[1] / 255).toFixed(3) + ' ' + (rgb[2] / 255).toFixed(3);
+  }
+
+  function buildPrintPdfString(text, opts) {
+    var o = opts || {};
+    var payload = String(text || '').trim();
+    if (!payload) return '';
+    var level = VALID_LEVELS[o.errorLevel] ? o.errorLevel : 'H';
+    var mat = qrMatrix(payload, level);
+    if (!mat) return '';
+    var count = mat.n;
+    var quiet = typeof o.quietZone === 'number' && o.quietZone >= 2 ? o.quietZone : 4;
+    var sizeIn = Math.max(1.5, Math.min(8, Number(o.sizeIn) || 3));
+    var qrPt = sizeIn * 72;
+    var padPt = 36;
+    var headPt = o.headerText ? 26 : 0;
+    var capPt = (o.caption || o.subCaption) ? 44 : 0;
+    var pageW = qrPt + padPt * 2;
+    var pageH = qrPt + padPt * 2 + headPt + capPt;
+    var totalMods = count + quiet * 2;
+    var cell = qrPt / totalMods;
+    var ox = padPt;
+    var oy = padPt + capPt;
+
+    var cmds = [];
+    cmds.push(hexToPdfRgb(o.colorLight || '#ffffff') + ' rg');
+    cmds.push('0 0 ' + pageW.toFixed(2) + ' ' + pageH.toFixed(2) + ' re f');
+
+    if (o.headerText) {
+      cmds.push('0.086 0.094 0.102 rg');
+      cmds.push('BT /F2 11 Tf ' + (padPt).toFixed(2) + ' ' + (pageH - padPt - 8).toFixed(2) + ' Td (' + pdfEsc(String(o.headerText).slice(0, 60)) + ') Tj ET');
+    }
+
+    cmds.push(hexToPdfRgb(o.colorDark || '#16181a') + ' rg');
+    for (var r = 0; r < count; r++) {
+      for (var c = 0; c < count; c++) {
+        if (!mat.dark(r, c)) continue;
+        var x = ox + (c + quiet) * cell;
+        var y = oy + (totalMods - 1 - (r + quiet)) * cell;
+        cmds.push(x.toFixed(2) + ' ' + y.toFixed(2) + ' ' + (cell + 0.05).toFixed(2) + ' ' + (cell + 0.05).toFixed(2) + ' re f');
+      }
+    }
+
+    if (o.caption) {
+      cmds.push('0.086 0.094 0.102 rg');
+      cmds.push('BT /F2 12 Tf ' + padPt.toFixed(2) + ' ' + (padPt + 22).toFixed(2) + ' Td (' + pdfEsc(String(o.caption).slice(0, 80)) + ') Tj ET');
+    }
+    if (o.subCaption) {
+      cmds.push('0.341 0.357 0.376 rg');
+      cmds.push('BT /F1 9 Tf ' + padPt.toFixed(2) + ' ' + (padPt + 8).toFixed(2) + ' Td (' + pdfEsc(String(o.subCaption).slice(0, 80)) + ') Tj ET');
+    }
+
+    var stream = cmds.join('\n') + '\n';
+    var objs = [
+      '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+      '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+      '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW.toFixed(2) + ' ' + pageH.toFixed(2) + '] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n',
+      '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+      '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n',
+      '6 0 obj\n<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream\nendobj\n',
+    ];
+    var pdf = '%PDF-1.4\n';
+    var offsets = [0];
+    for (var i = 0; i < objs.length; i++) {
+      offsets.push(pdf.length);
+      pdf += objs[i];
+    }
+    var xrefPos = pdf.length;
+    pdf += 'xref\n0 ' + (objs.length + 1) + '\n';
+    pdf += '0000000000 65535 f \n';
+    for (var j = 1; j < offsets.length; j++) {
+      pdf += String(offsets[j]).padStart(10, '0') + ' 00000 n \n';
+    }
+    pdf += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF\n';
+    return pdf;
+  }
+
+  function parseCsvRow(line) {
+    var out = [];
+    var cur = '';
+    var inQ = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (ch === '"') {
+        if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === ',' && !inQ) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  function parseBatchCsv(csvText, maxRows) {
+    var cap = typeof maxRows === 'number' && maxRows > 0 ? maxRows : 200;
+    var lines = String(csvText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(function (l) { return l.trim().length > 0; });
+    if (!lines.length) return [];
+    var first = parseCsvRow(lines[0]).map(function (h) { return h.toLowerCase(); });
+    var hasHeader = first.some(function (h) { return h === 'label' || h === 'url' || h === 'payload' || h === 'zone' || h === 'title'; });
+    var start = hasHeader ? 1 : 0;
+    var iLabel = hasHeader ? Math.max(0, first.indexOf('label') >= 0 ? first.indexOf('label') : first.indexOf('title')) : 0;
+    var iUrl = hasHeader ? (first.indexOf('url') >= 0 ? first.indexOf('url') : (first.indexOf('payload') >= 0 ? first.indexOf('payload') : 1)) : 1;
+    var iZone = hasHeader ? first.indexOf('zone') : 2;
+    var rows = [];
+    for (var i = start; i < lines.length && rows.length < cap; i++) {
+      var cols = parseCsvRow(lines[i]);
+      var label = String(cols[iLabel] || '').trim();
+      var payload = String(cols[iUrl] || '').trim();
+      var zone = String(iZone >= 0 ? (cols[iZone] || '') : '').trim() || 'CSV Batch';
+      if (!payload && !label) continue;
+      rows.push({
+        label: label || ('Item ' + (rows.length + 1)),
+        payload: payload || label,
+        areaName: zone,
+        sub: payload.slice(0, 48),
+      });
+    }
+    return rows;
+  }
+
   root.QREngine = {
     CONTRAST_FLOOR: CONTRAST_FLOOR,
     MAX_COVER: MAX_COVER,
@@ -636,5 +770,7 @@
     svgToPngDataUrl: svgToPngDataUrl,
     normalizeUploadedLogo: normalizeUploadedLogo,
     buildPrintDocumentHtml: buildPrintDocumentHtml,
+    buildPrintPdfString: buildPrintPdfString,
+    parseBatchCsv: parseBatchCsv,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

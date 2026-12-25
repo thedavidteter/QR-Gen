@@ -682,6 +682,35 @@
     downloadPngFromSvg(res.svg, name, 1024);
   });
 
+  $('downloadPdfBtn').addEventListener('click', () => {
+    const payload = currentPayload();
+    if (!payload) {
+      showNotice('Enter a link or content first.');
+      return;
+    }
+    const style = currentDesignStyle(true);
+    const pdfStr = window.QREngine.buildPrintPdfString(payload, {
+      colorDark: style.colorDark,
+      colorLight: style.colorLight,
+      errorLevel: style.errorLevel || 'H',
+      headerText: $('qrHeaderText').value.trim(),
+      caption: $('qrCaption').value.trim(),
+      subCaption: $('qrSubCaption').value.trim(),
+      sizeIn: Number($('qrPrintSize').value) || 3,
+    });
+    if (!pdfStr) return;
+    const blob = new Blob([pdfStr], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = state.lastCreatedLink ? `qr-${state.lastCreatedLink.code}.pdf` : 'qr-studio-code.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showNotice('Downloaded print-ready vector PDF.');
+  });
+
   $('printCardBtn').addEventListener('click', () => openPrintCardWindow(false));
   $('printSheet8Btn').addEventListener('click', () => openPrintCardWindow(true));
 
@@ -1327,6 +1356,44 @@
   }
 
   $('addArea').addEventListener('click', () => addAreaRow('', '', true));
+
+  const csvFileInput = $('batchCsvFile');
+  if (csvFileInput) {
+    csvFileInput.addEventListener('change', (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => { $('batchCsvInput').value = String(reader.result || ''); };
+      reader.readAsText(f);
+    });
+  }
+  const sampleCsvBtn = $('downloadSampleCsvBtn');
+  if (sampleCsvBtn) {
+    sampleCsvBtn.addEventListener('click', () => {
+      const sample = 'label,url,zone\nTable 1,https://example.com/menu?t=1,Main Floor\nTable 2,https://example.com/menu?t=2,Main Floor\nDoor Check-In,https://example.com/checkin,Entrance\n';
+      const blob = new Blob([sample], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'qr-batch-sample.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+  const genCsvBtn = $('generateCsvSheetsBtn');
+  if (genCsvBtn) {
+    genCsvBtn.addEventListener('click', async () => {
+      const rows = window.QREngine.parseBatchCsv($('batchCsvInput').value, 200);
+      if (!rows.length) {
+        $('batchStatus').textContent = 'Paste or upload at least one CSV row (label,url,zone).';
+        return;
+      }
+      await renderPrintableLinksSheet(rows, 'CSV Import');
+      $('batchStatus').textContent = `Generated ${rows.length} QR card${rows.length === 1 ? '' : 's'} from CSV (offline, zero uploads).`;
+    });
+  }
 
   function applyBatchPreset(key) {
     const p = BATCH_PRESETS[key];

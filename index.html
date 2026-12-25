@@ -453,6 +453,7 @@
           <div class="preview-actions">
             <button type="button" class="btn-primary btn-sm" id="downloadSvgBtn">Download SVG</button>
             <button type="button" class="btn-secondary btn-sm" id="downloadPngBtn">Download PNG</button>
+            <button type="button" class="btn-secondary btn-sm" id="downloadPdfBtn">Download PDF</button>
             <button type="button" class="btn-secondary btn-sm" id="printCardBtn">Print Card</button>
             <button type="button" class="btn-secondary btn-sm" id="printSheet8Btn">Sheet of 8</button>
           </div>
@@ -565,6 +566,21 @@
             <button type="button" class="btn-secondary" id="printSheetsBtn">Print Sheets</button>
             <button type="button" class="btn-text" id="clearSheetsBtn">Clear</button>
           </div>
+
+          <details class="utm-details" style="margin-top:16px;" id="batchCsvDetails">
+            <summary>Import Batch CSV (label, url, zone)</summary>
+            <div style="display:grid;gap:10px;margin-top:10px;">
+              <p class="hint" style="margin:0;">Upload or paste up to 200 rows. Runs 100% in your browser with zero uploads.</p>
+              <div class="logo-upload-row">
+                <input id="batchCsvFile" type="file" accept=".csv,text/csv,text/plain">
+                <button type="button" class="btn-ghost btn-sm" id="downloadSampleCsvBtn">Sample CSV</button>
+              </div>
+              <textarea id="batchCsvInput" rows="4" placeholder="label,url,zone&#10;Table 1,https://example.com/menu?t=1,Main Floor&#10;Table 2,https://example.com/menu?t=2,Main Floor" style="width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12px;"></textarea>
+              <div class="form-actions" style="margin:0;">
+                <button type="button" class="btn-secondary btn-sm" id="generateCsvSheetsBtn">Generate Sheets from CSV</button>
+              </div>
+            </div>
+          </details>
           <div id="batchProgressWrap" class="ss-progress-wrap" style="margin-top:12px;" hidden>
             <div class="ss-progress-header">
               <span class="ss-progress-label-text ss-truncate">Generating printable QR labels…</span>
