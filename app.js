@@ -309,6 +309,292 @@
     btn.addEventListener('click', () => setPayloadType(btn.dataset.payloadtype));
   });
 
+  const BRAND_KIT_STORAGE_KEY = 'qrgen-brand-kit-v1';
+  const BRAND_KIT_SCHEMA = 'qrgen.brand-kit/1';
+  const BRAND_KIT_MAX_BYTES = 65536;
+  const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+  const ALLOWED_MODULE_STYLES = new Set(['rounded', 'square', 'dots', 'soft-square', 'diamond-dots']);
+  const ALLOWED_EYE_STYLES = new Set(['rounded', 'square', 'pill']);
+  const ALLOWED_LOGO_SHAPES = new Set(['diamond', 'circle', 'rounded']);
+  const ALLOWED_LOGO_MODES = new Set(['none', 'text']);
+  const ALLOWED_PRINT_SIZES = new Set(['2', '3', '4', '6']);
+
+  let brandKitStatusTimer = null;
+  function setBrandKitStatus(msg) {
+    const node = $('brandKitStatus');
+    if (!node) return;
+    if (brandKitStatusTimer) {
+      clearTimeout(brandKitStatusTimer);
+      brandKitStatusTimer = null;
+    }
+    if (!msg) {
+      node.textContent = '';
+      node.hidden = true;
+      return;
+    }
+    node.textContent = String(msg);
+    node.hidden = false;
+    brandKitStatusTimer = setTimeout(() => {
+      if (node.textContent === msg) {
+        node.hidden = true;
+      }
+    }, 5000);
+  }
+
+  function cleanText(val, maxLen) {
+    if (typeof val !== 'string') return '';
+    return val.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, maxLen);
+  }
+
+  function collectBrandKit() {
+    const logoModeRaw = $('qrLogoMode').value;
+    return {
+      colorDark: ($('qrColor').value || '#16181a').toLowerCase(),
+      colorAccent: ($('qrAccent').value || '#1b4f8c').toLowerCase(),
+      accentMix: Math.max(0, Math.min(100, Math.round(Number($('qrAccentMix').value) || 0))),
+      colorLight: ($('qrBgColor').value || '#ffffff').toLowerCase(),
+      transparentBg: Boolean($('qrTransparentBg').checked),
+      contrastGuard: Boolean($('qrContrastGuard').checked),
+      moduleStyle: ALLOWED_MODULE_STYLES.has($('qrModuleStyle').value) ? $('qrModuleStyle').value : 'rounded',
+      eyeStyle: ALLOWED_EYE_STYLES.has($('qrEyeStyle').value) ? $('qrEyeStyle').value : 'rounded',
+      eyeAccent: Boolean($('qrEyeAccent').checked),
+      logoMode: ALLOWED_LOGO_MODES.has(logoModeRaw) ? logoModeRaw : 'none',
+      logoShape: ALLOWED_LOGO_SHAPES.has($('qrLogoShape').value) ? $('qrLogoShape').value : 'diamond',
+      logoText: cleanText($('qrLogoText').value, 6),
+      logoScale: Math.max(15, Math.min(34, Math.round(Number($('qrLogoScale').value) || 28))),
+      logoBorder: Boolean($('qrLogoBorder').checked),
+      headerText: cleanText($('qrHeaderText').value, 60),
+      caption: cleanText($('qrCaption').value, 80),
+      subCaption: cleanText($('qrSubCaption').value, 80),
+      printSize: ALLOWED_PRINT_SIZES.has($('qrPrintSize').value) ? $('qrPrintSize').value : '3',
+    };
+  }
+
+  function validateBrandKit(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { ok: false, error: 'Brand kit must be a JSON object.' };
+    }
+    if (raw.schema !== undefined && raw.schema !== BRAND_KIT_SCHEMA) {
+      return { ok: false, error: 'Unsupported brand kit schema version.' };
+    }
+    const src = raw.kit && typeof raw.kit === 'object' && !Array.isArray(raw.kit) ? raw.kit : raw;
+    const out = {};
+    let recognized = 0;
+
+    if (typeof src.colorDark === 'string' && HEX_COLOR_RE.test(src.colorDark)) {
+      out.colorDark = src.colorDark.toLowerCase();
+      recognized += 1;
+    }
+    if (typeof src.colorAccent === 'string' && HEX_COLOR_RE.test(src.colorAccent)) {
+      out.colorAccent = src.colorAccent.toLowerCase();
+      recognized += 1;
+    }
+    if (typeof src.colorLight === 'string' && HEX_COLOR_RE.test(src.colorLight)) {
+      out.colorLight = src.colorLight.toLowerCase();
+      recognized += 1;
+    }
+    if (typeof src.accentMix === 'number' && Number.isFinite(src.accentMix)) {
+      out.accentMix = Math.max(0, Math.min(100, Math.round(src.accentMix)));
+      recognized += 1;
+    }
+    if (typeof src.logoScale === 'number' && Number.isFinite(src.logoScale)) {
+      out.logoScale = Math.max(15, Math.min(34, Math.round(src.logoScale)));
+      recognized += 1;
+    }
+    if (typeof src.transparentBg === 'boolean') {
+      out.transparentBg = src.transparentBg;
+      recognized += 1;
+    }
+    if (typeof src.contrastGuard === 'boolean') {
+      out.contrastGuard = src.contrastGuard;
+      recognized += 1;
+    }
+    if (typeof src.eyeAccent === 'boolean') {
+      out.eyeAccent = src.eyeAccent;
+      recognized += 1;
+    }
+    if (typeof src.logoBorder === 'boolean') {
+      out.logoBorder = src.logoBorder;
+      recognized += 1;
+    }
+    if (typeof src.moduleStyle === 'string' && ALLOWED_MODULE_STYLES.has(src.moduleStyle)) {
+      out.moduleStyle = src.moduleStyle;
+      recognized += 1;
+    }
+    if (typeof src.eyeStyle === 'string' && ALLOWED_EYE_STYLES.has(src.eyeStyle)) {
+      out.eyeStyle = src.eyeStyle;
+      recognized += 1;
+    }
+    if (typeof src.logoShape === 'string' && ALLOWED_LOGO_SHAPES.has(src.logoShape)) {
+      out.logoShape = src.logoShape;
+      recognized += 1;
+    }
+    if (typeof src.logoMode === 'string' && ALLOWED_LOGO_MODES.has(src.logoMode)) {
+      out.logoMode = src.logoMode;
+      recognized += 1;
+    }
+    if (typeof src.logoText === 'string') {
+      out.logoText = cleanText(src.logoText, 6);
+      recognized += 1;
+    }
+    if (typeof src.headerText === 'string') {
+      out.headerText = cleanText(src.headerText, 60);
+      recognized += 1;
+    }
+    if (typeof src.caption === 'string') {
+      out.caption = cleanText(src.caption, 80);
+      recognized += 1;
+    }
+    if (typeof src.subCaption === 'string') {
+      out.subCaption = cleanText(src.subCaption, 80);
+      recognized += 1;
+    }
+    if (src.printSize !== undefined && ALLOWED_PRINT_SIZES.has(String(src.printSize))) {
+      out.printSize = String(src.printSize);
+      recognized += 1;
+    }
+
+    if (recognized === 0) {
+      return { ok: false, error: 'No valid brand kit settings found in JSON.' };
+    }
+    return { ok: true, kit: out };
+  }
+
+  function syncPaletteSwatch() {
+    const dark = ($('qrColor').value || '').toLowerCase();
+    const accent = ($('qrAccent').value || '').toLowerCase();
+    const mix = Math.round(Number($('qrAccentMix').value) || 0);
+    let matchedKey = '';
+    for (const [key, p] of Object.entries(PALETTES)) {
+      if (p.dark.toLowerCase() === dark && p.accent.toLowerCase() === accent && p.mix === mix) {
+        matchedKey = key;
+        break;
+      }
+    }
+    document.querySelectorAll('[data-palette]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.palette === matchedKey);
+    });
+    $('paletteLabel').textContent = matchedKey ? PALETTES[matchedKey].label : 'Custom';
+  }
+
+  function applyBrandKit(kit) {
+    if (!kit || typeof kit !== 'object') return;
+    if (kit.colorDark !== undefined) $('qrColor').value = kit.colorDark;
+    if (kit.colorAccent !== undefined) $('qrAccent').value = kit.colorAccent;
+    if (kit.colorLight !== undefined) $('qrBgColor').value = kit.colorLight;
+    if (kit.accentMix !== undefined) $('qrAccentMix').value = String(kit.accentMix);
+    if (kit.transparentBg !== undefined) $('qrTransparentBg').checked = kit.transparentBg;
+    if (kit.contrastGuard !== undefined) $('qrContrastGuard').checked = kit.contrastGuard;
+    if (kit.moduleStyle !== undefined) $('qrModuleStyle').value = kit.moduleStyle;
+    if (kit.eyeStyle !== undefined) $('qrEyeStyle').value = kit.eyeStyle;
+    if (kit.eyeAccent !== undefined) $('qrEyeAccent').checked = kit.eyeAccent;
+    if (kit.logoMode !== undefined) $('qrLogoMode').value = kit.logoMode;
+    if (kit.logoShape !== undefined) $('qrLogoShape').value = kit.logoShape;
+    if (kit.logoText !== undefined) $('qrLogoText').value = kit.logoText;
+    if (kit.logoScale !== undefined) $('qrLogoScale').value = String(kit.logoScale);
+    if (kit.logoBorder !== undefined) $('qrLogoBorder').checked = kit.logoBorder;
+    if (kit.headerText !== undefined) $('qrHeaderText').value = kit.headerText;
+    if (kit.caption !== undefined) $('qrCaption').value = kit.caption;
+    if (kit.subCaption !== undefined) $('qrSubCaption').value = kit.subCaption;
+    if (kit.printSize !== undefined) $('qrPrintSize').value = kit.printSize;
+    syncLogoControls();
+    syncPaletteSwatch();
+    updateCreatePreview();
+    if ($('batchApplyStyle').checked) updateBatchPreview();
+  }
+
+  function persistBrandKit() {
+    try {
+      const payload = {
+        schema: BRAND_KIT_SCHEMA,
+        savedAt: new Date().toISOString(),
+        kit: collectBrandKit(),
+      };
+      window.localStorage.setItem(BRAND_KIT_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota or private-mode errors silently.
+    }
+  }
+
+  function restoreBrandKit() {
+    try {
+      const rawStr = window.localStorage.getItem(BRAND_KIT_STORAGE_KEY);
+      if (!rawStr) return false;
+      const parsed = JSON.parse(rawStr);
+      const checked = validateBrandKit(parsed);
+      if (!checked.ok) return false;
+      applyBrandKit(checked.kit);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  const BRAND_KIT_FIELD_IDS = new Set([
+    'qrColor', 'qrAccent', 'qrAccentMix', 'qrBgColor',
+    'qrTransparentBg', 'qrContrastGuard', 'qrModuleStyle', 'qrEyeStyle',
+    'qrEyeAccent', 'qrLogoMode', 'qrLogoShape', 'qrLogoText',
+    'qrLogoScale', 'qrLogoBorder', 'qrHeaderText', 'qrCaption',
+    'qrSubCaption', 'qrPrintSize',
+  ]);
+
+  function exportBrandKit() {
+    const kit = collectBrandKit();
+    const payload = {
+      schema: BRAND_KIT_SCHEMA,
+      exportedAt: new Date().toISOString(),
+      kit,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    triggerDownload(url, 'qrgen-brand-kit.json');
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBrandKitStatus('Exported Brand Kit (qrgen-brand-kit.json).');
+    showNotice('Exported Brand Kit (qrgen-brand-kit.json).');
+  }
+
+  const exportBrandKitBtn = $('exportBrandKitBtn');
+  if (exportBrandKitBtn) {
+    exportBrandKitBtn.addEventListener('click', exportBrandKit);
+  }
+  const importBrandKitBtn = $('importBrandKitBtn');
+  const importBrandKitFile = $('importBrandKitFile');
+  if (importBrandKitBtn && importBrandKitFile) {
+    importBrandKitBtn.addEventListener('click', () => {
+      importBrandKitFile.value = '';
+      importBrandKitFile.click();
+    });
+    importBrandKitFile.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > BRAND_KIT_MAX_BYTES) {
+        const msg = 'Brand kit file is too large (max 64 KB).';
+        setBrandKitStatus(msg);
+        showNotice(msg);
+        return;
+      }
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const checked = validateBrandKit(parsed);
+        if (!checked.ok) {
+          setBrandKitStatus(checked.error);
+          showNotice(checked.error);
+          return;
+        }
+        applyBrandKit(checked.kit);
+        persistBrandKit();
+        const okMsg = `Imported Brand Kit from ${cleanText(file.name, 60) || 'JSON file'}.`;
+        setBrandKitStatus(okMsg);
+        showNotice(okMsg);
+      } catch {
+        const errMsg = 'Could not import Brand Kit — file is not valid JSON.';
+        setBrandKitStatus(errMsg);
+        showNotice(errMsg);
+      }
+    });
+  }
+
   // ---- Color Palettes ----
   document.querySelectorAll('[data-palette]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -322,6 +608,7 @@
       $('qrAccent').value = p.accent;
       $('qrAccentMix').value = String(p.mix);
       $('paletteLabel').textContent = p.label;
+      persistBrandKit();
       updateCreatePreview();
       if ($('batchApplyStyle').checked) updateBatchPreview();
     });
@@ -337,6 +624,7 @@
 
   $('qrLogoMode').addEventListener('change', () => {
     syncLogoControls();
+    persistBrandKit();
     updateCreatePreview();
     if ($('batchApplyStyle').checked) updateBatchPreview();
   });
@@ -627,11 +915,17 @@
       $('paletteLabel').textContent = 'Custom';
       document.querySelectorAll('[data-palette]').forEach((b) => b.classList.remove('active'));
     }
+    if (BRAND_KIT_FIELD_IDS.has(e.target.id)) {
+      persistBrandKit();
+    }
     updateCreatePreview();
     if ($('batchApplyStyle').checked) updateBatchPreview();
   });
 
-  $('createForm').addEventListener('change', () => {
+  $('createForm').addEventListener('change', (e) => {
+    if (BRAND_KIT_FIELD_IDS.has(e.target.id)) {
+      persistBrandKit();
+    }
     updateCreatePreview();
     if ($('batchApplyStyle').checked) updateBatchPreview();
   });
@@ -1764,6 +2058,7 @@
   // Boot
   syncLogoControls();
   applyBatchPreset('event');
+  restoreBrandKit();
   applyUrlPrefill();
   loadSession();
 })();

@@ -104,6 +104,16 @@
             <button type="button" class="seg-btn" data-createmode="dynamic" id="modeDynamicBtn">Dynamic Link (Editable + Scans)</button>
           </div>
 
+          <div class="brand-kit-bar" role="region" aria-label="Brand kit toolbar">
+            <span class="ownership-badge" id="ownershipBadge">Saved locally · Zero watermarks · Static codes never expire</span>
+            <div class="brand-kit-actions">
+              <button type="button" class="btn-ghost btn-sm" id="exportBrandKitBtn">Export Brand Kit (.json)</button>
+              <button type="button" class="btn-ghost btn-sm" id="importBrandKitBtn">Import Brand Kit</button>
+              <input id="importBrandKitFile" type="file" accept=".json,application/json" hidden aria-label="Import Brand Kit JSON file">
+            </div>
+            <p class="status-note brand-kit-status" id="brandKitStatus" role="status" aria-live="polite" hidden></p>
+          </div>
+
           <div id="dynamicUpsellCallout" class="auth-banner" style="margin-bottom:14px;" hidden>
             <div>
               <strong>Edit printed links &amp; see real scans — free</strong>
