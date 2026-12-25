@@ -167,7 +167,7 @@
   }
 
   function renderSvgInto(container, text, styleOpts, sizePx) {
-    container.innerHTML = '';
+    container.replaceChildren();
     if (!window.QREngine || !text) return null;
     const res = window.QREngine.renderQrSvg(text, { ...styleOpts, sizePx: sizePx || 512 });
     if (res && res.ok) {
@@ -465,7 +465,7 @@
 
   function renderAuthState() {
     const slot = $('authSlot');
-    slot.innerHTML = '';
+    slot.replaceChildren();
     if (state.authenticated && state.user) {
       const pill = el('span', { className: 'user-pill' });
       pill.appendChild(el('span', null, state.user.name || state.user.email));
@@ -746,7 +746,7 @@
   function populateEventSelects() {
     const select = $('hubEventSelect');
     const prev = select.value;
-    select.innerHTML = '';
+    select.replaceChildren();
     select.appendChild(el('option', { value: '' }, '— Custom URL (or choose an event) —'));
     state.events.slice(0, 120).forEach((ev) => {
       const label = [ev.date, ev.name, ev.venue].filter(Boolean).join(' · ');
@@ -756,7 +756,7 @@
 
     const refSel = $('hubRefEventFilter');
     const prevRef = refSel.value;
-    refSel.innerHTML = '';
+    refSel.replaceChildren();
     refSel.appendChild(el('option', { value: '' }, 'All events'));
     state.events.slice(0, 120).forEach((ev) => {
       refSel.appendChild(el('option', { value: ev.id }, `${ev.date ? ev.date + ' · ' : ''}${ev.name}`));
@@ -767,7 +767,7 @@
 
   function renderHubEvents() {
     const list = $('hubEventsList');
-    list.innerHTML = '';
+    list.replaceChildren();
     if (!state.events.length) {
       list.appendChild(el('div', { className: 'empty-card' }, 'No matching events found.'));
       return;
@@ -843,7 +843,7 @@
 
   function renderHubReflinks() {
     const list = $('hubReflinksList');
-    list.innerHTML = '';
+    list.replaceChildren();
     if (!state.reflinks.length) {
       list.appendChild(el('div', { className: 'empty-card' }, 'No matching promo reflinks found.'));
       return;
@@ -960,7 +960,7 @@
   });
 
   function renderSvgTrendChart(container, series) {
-    container.innerHTML = '';
+    container.replaceChildren();
     if (!series?.length) {
       container.appendChild(el('p', { className: 'hint' }, 'No scan data in this date range yet.'));
       return;
@@ -1040,7 +1040,7 @@
   }
 
   function renderBreakdownBars(container, items) {
-    container.innerHTML = '';
+    container.replaceChildren();
     if (!items?.length) {
       container.appendChild(el('span', { className: 'hint' }, 'No data yet'));
       return;
@@ -1137,7 +1137,7 @@
   function renderLinksTable() {
     const tbody = $('linksTableBody');
     const ftuWrap = $('analyticsFtuWrap');
-    tbody.innerHTML = '';
+    tbody.replaceChildren();
     if (!state.links.length) {
       renderAnalyticsFtu();
       const tr = el('tr');
@@ -1237,7 +1237,7 @@
       renderBreakdownBars($('detReferrers'), data.referrers || []);
 
       const tbody = $('detRecentBody');
-      tbody.innerHTML = '';
+      tbody.replaceChildren();
       if (!data.recentScans?.length) {
         const tr = el('tr');
         tr.appendChild(el('td', { colspan: '6', style: 'text-align:center;color:#575b60;padding:14px;' }, 'No scans recorded yet.'));
@@ -1410,7 +1410,7 @@
     $('countLabel').textContent = p.countLabel;
     $('labelSize').value = p.density;
     $('labelsPerZone').value = String(p.count);
-    $('areaInputs').innerHTML = '';
+    $('areaInputs').replaceChildren();
     p.areas.forEach((a, i) => addAreaRow(a.name, a.code, i > 0));
     applyDensityClass();
     updateBatchPreview();
@@ -1494,7 +1494,7 @@
   async function renderPrintableLinksSheet(items, headingFallback) {
     const container = $('qrCodes');
     const progWrap = $('batchProgressWrap');
-    container.innerHTML = '';
+    container.replaceChildren();
     applyDensityClass();
     const size = qrPixelSize();
     const style = batchRenderStyle();
@@ -1623,7 +1623,7 @@
   $('printSheetsBtn').addEventListener('click', printSheets);
   $('printTopBtn').addEventListener('click', printSheets);
   $('clearSheetsBtn').addEventListener('click', () => {
-    $('qrCodes').innerHTML = '';
+    $('qrCodes').replaceChildren();
     $('outputBar').hidden = true;
     const progWrap = $('batchProgressWrap');
     if (progWrap) progWrap.hidden = true;

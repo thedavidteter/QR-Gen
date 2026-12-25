@@ -1,5 +1,8 @@
 :root {
   color-scheme: light dark;
+  interpolate-size: allow-keywords;
+  --scrollbar-thumb: #666158;
+  --scrollbar-track: #e6e0d3;
   --paper: #f5f2eb;
   --sheet: #ffffff;
   --surface-subtle: #faf8f4;
@@ -36,6 +39,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --scrollbar-thumb: #8a909e;
+    --scrollbar-track: #2a2f3a;
     --paper: #0c0d10;
     --sheet: #15171c;
     --surface-subtle: #1c1f26;
@@ -425,3 +430,132 @@ button { font: inherit; }
 .ss-ftu-step-desc { margin: 0; font-size: 13px; color: var(--muted); }
 .ss-ftu-actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; }
 .ss-ftu-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 8px 16px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 700; border: none; cursor: pointer; }
+
+/* Modern Web Guidance progressive enhancements */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+
+html {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+@supports not (scrollbar-color: auto) {
+  html::-webkit-scrollbar { width: 12px; height: 12px; }
+  html::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }
+  html::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+}
+
+h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
+p, blockquote { text-wrap: pretty; }
+
+textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 3lh;
+  max-block-size: 12lh;
+}
+
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+  border-color: var(--danger);
+  background-color: var(--danger-bg);
+}
+
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):user-valid,
+select:user-valid,
+textarea:user-valid {
+  border-color: var(--ok-fg);
+}
+
+/* Native <progress> styling */
+progress.ss-progress-bar {
+  appearance: none;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  overflow: clip;
+  width: 100%;
+  height: 10px;
+  background: var(--track-bg);
+  container-type: inline-size;
+  --progress-bar-fill: var(--accent);
+  --progress-bar-radius: 999px;
+  --progress-bar-indeterminate-size: 38%;
+  --progress-bar-indeterminate-animation-duration: 1.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  progress.ss-progress-bar {
+    --progress-bar-indeterminate-animation-duration: 10s;
+  }
+}
+progress.ss-progress-bar:indeterminate {
+  --progress-bar-animation: progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear;
+}
+progress.ss-progress-bar::-webkit-progress-bar {
+  background: transparent;
+}
+progress.ss-progress-bar::-webkit-progress-value {
+  background: var(--progress-bar-fill);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.2s ease;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+progress.ss-progress-bar::-moz-progress-bar {
+  background: var(--progress-bar-fill);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.2s ease;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+@keyframes progress-bar-indeterminate {
+  from, to { inline-size: var(--progress-bar-indeterminate-size); margin-right: auto; }
+  from { translate: -100%; }
+  to { translate: 100cqi; }
+}
+
+/* Native <dialog> scroll containment & top-layer animation */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: transparent;
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.25s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+dialog[open]::backdrop {
+  background-color: var(--backdrop);
+}
+@starting-style {
+  dialog[open]::backdrop {
+    background-color: transparent;
+  }
+}
+dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.25s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog { transform: scale(0.96); }
+  dialog[open] { transform: scale(1); }
+  @starting-style {
+    dialog[open] { transform: scale(0.96); }
+  }
+}
+dialog[open] {
+  opacity: 1;
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog, dialog::backdrop { transition-duration: 0.1s; }
+}

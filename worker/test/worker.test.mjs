@@ -927,8 +927,7 @@ test('QR Studio serves /robots.txt, /sitemap.xml, /og-card.png, /help, standardi
   assert.match(aboutHtml, /hello@setandsignal\.com/);
 
   const homeHtml = await (await worker.fetch(new Request('https://qr.setandsignal.com/'), env)).text();
-  assert.match(homeHtml, /id="batchProgressBar"/);
-  assert.match(homeHtml, /role="progressbar"/);
+  assert.match(homeHtml, /<progress[^>]*id="batchProgressBar"/);
   assert.match(homeHtml, /ss-ui\.js/);
   assert.match(homeHtml, /hello@setandsignal\.com/);
 });
