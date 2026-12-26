@@ -57,6 +57,7 @@
         <a href="/about">How it works</a>
         <a href="/pricing">Pricing</a>
         <a href="/help">Help</a>
+        <button type="button" class="btn-ghost btn-sm ftu-toggle-btn" id="ftuToggleBtn" aria-expanded="false" aria-controls="ftuGuidePanel">? Quick guide</button>
         <span id="authSlot">
           <a href="/auth/hub?next=/" class="btn-secondary btn-sm" id="signInBtn">Free Dynamic Links</a>
         </span>
@@ -82,6 +83,36 @@
       </div>
       <progress class="ss-progress-bar" max="100" aria-label="Checking QR Studio workspace"></progress>
     </div>
+
+    <section id="ftuGuidePanel" class="ss-ftu-card ftu-guide-panel no-print" aria-labelledby="ftuGuideTitle" hidden>
+      <div class="ftu-guide-head">
+        <div class="ss-min-0">
+          <p class="ss-ftu-eyebrow">Quick guide</p>
+          <h2 id="ftuGuideTitle" class="ss-ftu-title ss-wrap-anywhere">Free in your browser — no account needed.</h2>
+        </div>
+        <button type="button" class="btn-secondary btn-sm ftu-got-it-btn" id="ftuDismissBtn">Got it</button>
+      </div>
+      <ol class="ss-ftu-steps" role="list">
+        <li class="ss-ftu-step ss-min-0">
+          <span class="ss-ftu-num" aria-hidden="true">1</span>
+          <div class="ss-ftu-step-body ss-min-0">
+            <h3 class="ss-ftu-step-title ss-wrap-anywhere">Paste any link or text</h3>
+          </div>
+        </li>
+        <li class="ss-ftu-step ss-min-0">
+          <span class="ss-ftu-num" aria-hidden="true">2</span>
+          <div class="ss-ftu-step-body ss-min-0">
+            <h3 class="ss-ftu-step-title ss-wrap-anywhere">Pick colors, frame &amp; logo</h3>
+          </div>
+        </li>
+        <li class="ss-ftu-step ss-min-0">
+          <span class="ss-ftu-num" aria-hidden="true">3</span>
+          <div class="ss-ftu-step-body ss-min-0">
+            <h3 class="ss-ftu-step-title ss-wrap-anywhere">Download crisp vector SVG or PNG</h3>
+          </div>
+        </li>
+      </ol>
+    </section>
 
     <!-- TAB 1: DESIGN QR CODE -->
     <section class="tab-panel active no-print" id="tab-create" role="tabpanel">
