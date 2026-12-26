@@ -1578,3 +1578,29 @@ test('301-redirects .html URLs preserving query strings and keeps ribbon conditi
   assert.match(appJs, /setDataMode\('live'\)/);
   assert.match(appJs, /setDataMode\('local'\)/);
 });
+
+test('unmatched browser route returns branded HTML 404 while /api/* returns JSON', async () => {
+  const env = {
+    ASSETS: { fetch: async () => new Response('Not Found', { status: 404 }) },
+  };
+  const htmlRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/does-not-exist-error-page-check', {
+      headers: { Accept: 'text/html,*/*' },
+    }),
+    env,
+  );
+  assert.equal(htmlRes.status, 404);
+  assert.match(htmlRes.headers.get('content-type') || '', /^text\/html/);
+  assert.equal(htmlRes.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.equal(htmlRes.headers.get('cache-control'), 'no-store');
+  assert.match(await htmlRes.text(), /QR Studio/);
+
+  const apiRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/does-not-exist-error-page-check', {
+      headers: { Accept: 'text/html,*/*' },
+    }),
+    env,
+  );
+  assert.ok(apiRes.status >= 400);
+  assert.doesNotMatch(apiRes.headers.get('content-type') || '', /^text\/html/);
+});
