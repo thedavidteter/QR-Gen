@@ -2055,10 +2055,62 @@
     return true;
   }
 
+  const FTU_STORAGE_KEY = 'ss_ftu_v1:qr-gen';
+
+  function initFtuGuide() {
+    const panel = $('ftuGuidePanel');
+    const toggleBtn = $('ftuToggleBtn');
+    const dismissBtn = $('ftuDismissBtn');
+    if (!panel || !toggleBtn) return;
+
+    function isDismissed() {
+      try {
+        return window.localStorage.getItem(FTU_STORAGE_KEY) === '1';
+      } catch {
+        return false;
+      }
+    }
+
+    function setOpen(open, opts) {
+      const shouldPersist = Boolean(opts && opts.persist);
+      const restoreFocus = Boolean(opts && opts.restoreFocus);
+      panel.hidden = !open;
+      toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open && shouldPersist) {
+        try {
+          window.localStorage.setItem(FTU_STORAGE_KEY, '1');
+        } catch {}
+      }
+      if (!open && restoreFocus) {
+        toggleBtn.focus();
+      }
+    }
+
+    setOpen(!isDismissed());
+
+    toggleBtn.addEventListener('click', () => {
+      setOpen(panel.hidden);
+    });
+
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', () => {
+        setOpen(false, { persist: true, restoreFocus: true });
+      });
+    }
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || panel.hidden) return;
+      if (document.querySelector('dialog[open]')) return;
+      const focusInside = panel.contains(document.activeElement);
+      setOpen(false, { persist: true, restoreFocus: focusInside });
+    });
+  }
+
   // Boot
   syncLogoControls();
   applyBatchPreset('event');
   restoreBrandKit();
   applyUrlPrefill();
+  initFtuGuide();
   loadSession();
 })();
