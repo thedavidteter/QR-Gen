@@ -34,6 +34,15 @@ export interface VaultKeySpec {
   jsonShape?: 'object' | 'service_account'
 }
 
+export interface HubSharedCredentialsOptions {
+  binding?: { fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> } | null
+  origin?: string
+  token?: string
+  path?: string
+  cacheTtlMs?: number
+  fetcher?: typeof fetch
+}
+
 export interface VaultItemSummary {
   key: string
   group: string
@@ -41,7 +50,7 @@ export interface VaultItemSummary {
   secret: boolean
   kind: VaultValueKind
   configured: boolean
-  source: 'vault' | 'env' | null
+  source: 'vault' | 'env' | 'hub' | null
   hint: string | null
   value: string | null
   updated_at: string | null
@@ -70,6 +79,7 @@ export interface VaultOverlayOptions {
   lockboxKey?: string
   lockboxKeyEnv?: string
   tableName?: string
+  hubShared?: HubSharedCredentialsOptions | boolean
 }
 
 export interface VaultRequestOptions {
@@ -79,6 +89,7 @@ export interface VaultRequestOptions {
   lockboxKey?: string
   lockboxKeyEnv?: string
   tableName?: string
+  hubShared?: HubSharedCredentialsOptions | boolean
   isAuthenticated: boolean
   isSupportSession?: boolean
   isDirectOperator?: boolean
@@ -273,19 +284,103 @@ function getVaultMeta(env: Record<string, unknown>): Record<string, VaultOverlay
   return (env && (env as { __vaultMeta?: Record<string, VaultOverlayMetaEntry> }).__vaultMeta) || {}
 }
 
+const DEFAULT_HUB_SHARED_PATH = '/_platform/shared-app-credentials'
+const DEFAULT_HUB_CACHE_TTL_MS = 300_000
+const MAX_HUB_CACHE_ENTRIES = 64
+const hubCredsCache = new Map<string, { expiresAt: number; values: Record<string, string> }>()
+
+/** Clear the in-isolate Hub shared app credentials cache. */
+export function clearHubCredentialsCache(): void {
+  hubCredsCache.clear()
+}
+
+function getHubVaultMeta(env: Record<string, unknown>): Record<string, { hint: string | null }> {
+  return (env && (env as { __hubVaultMeta?: Record<string, { hint: string | null }> }).__hubVaultMeta) || {}
+}
+
 function attachOverlayMeta<E extends Record<string, unknown>>(
   overlay: E,
   rawEnv: E,
   meta: Record<string, VaultOverlayMetaEntry>,
+  hubMeta: Record<string, { hint: string | null }> = {},
 ): E {
   Object.defineProperty(overlay, '__vaultMeta', { value: meta, enumerable: false, configurable: true })
+  Object.defineProperty(overlay, '__hubVaultMeta', { value: hubMeta, enumerable: false, configurable: true })
   Object.defineProperty(overlay, '__rawEnv', { value: rawEnv, enumerable: false, configurable: true })
   return overlay
 }
 
+async function fetchHubSharedCredentials(
+  rawEnv: Record<string, unknown>,
+  missingKeys: string[],
+  hubSharedOpt?: HubSharedCredentialsOptions | boolean,
+): Promise<Record<string, string>> {
+  if (!hubSharedOpt || missingKeys.length === 0) return {}
+  const opt: HubSharedCredentialsOptions = hubSharedOpt === true ? {} : hubSharedOpt
+  const rawBinding = opt.binding !== undefined ? opt.binding : (rawEnv.HUB as { fetch?: typeof fetch } | undefined)
+  const binding = rawBinding && typeof rawBinding.fetch === 'function'
+    ? (rawBinding as { fetch: typeof fetch })
+    : null
+  const origin = String(opt.origin !== undefined ? opt.origin : (rawEnv.HUB_ORIGIN ?? '')).trim().replace(/\/+$/, '')
+  const token = String(
+    opt.token !== undefined ? opt.token : (rawEnv.PLATFORM_ADMIN_TOKEN ?? rawEnv.ADMIN_TOKEN ?? ''),
+  ).trim()
+  if (!token || (!binding && !origin)) return {}
+
+  const path = String(opt.path || DEFAULT_HUB_SHARED_PATH).trim()
+  const baseUrl = origin || 'https://hub.internal'
+  const sortedKeys = [...missingKeys].sort()
+  const cacheTtlMs = opt.cacheTtlMs !== undefined ? Math.max(0, Number(opt.cacheTtlMs) || 0) : DEFAULT_HUB_CACHE_TTL_MS
+  const cacheKey = `${baseUrl}${path}|${binding ? 'b' : 'h'}|${token.slice(-6)}|${sortedKeys.join(',')}`
+  const now = Date.now()
+  if (cacheTtlMs > 0) {
+    const hit = hubCredsCache.get(cacheKey)
+    if (hit && hit.expiresAt > now) return hit.values
+  }
+
+  const reqUrl = `${baseUrl}${path}?keys=${encodeURIComponent(sortedKeys.join(','))}`
+  const init: RequestInit = {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+  }
+  const missingSet = new Set(sortedKeys)
+  try {
+    const res = binding
+      ? await binding.fetch(reqUrl, init)
+      : await (opt.fetcher || fetch)(reqUrl, init)
+    if (!res || !res.ok) return {}
+    const body = (await res.json().catch(() => null)) as { credentials?: unknown } | null
+    const rawCreds = body && body.credentials && typeof body.credentials === 'object' && !Array.isArray(body.credentials)
+      ? (body.credentials as Record<string, unknown>)
+      : null
+    if (!rawCreds) return {}
+    const out: Record<string, string> = {}
+    for (const [k, v] of Object.entries(rawCreds)) {
+      if (!missingSet.has(k)) continue
+      if (typeof v === 'string' && v.trim() !== '') {
+        out[k] = v.trim()
+      }
+    }
+    if (cacheTtlMs > 0) {
+      if (hubCredsCache.size >= MAX_HUB_CACHE_ENTRIES) {
+        const oldestKey = hubCredsCache.keys().next().value
+        if (oldestKey !== undefined) hubCredsCache.delete(oldestKey)
+      }
+      hubCredsCache.set(cacheKey, { expiresAt: now + cacheTtlMs, values: out })
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
 /**
- * Overlay decrypted vault rows onto `env` (non-mutating copy).
- * Safe no-op if DB/LOCKBOX_KEY is missing or the table has not been migrated yet.
+ * Overlay decrypted local vault rows and optional Hub shared app credentials onto `env`.
+ * Precedence: local D1 vault (`'vault'`) > local Worker env (`'env'`) > Hub shared (`'hub'`).
+ * Safe no-op if DB/LOCKBOX_KEY is missing or Hub is unreachable/unconfigured.
  * Skips unknown/non-allowlisted keys and corrupt/tampered rows silently.
  */
 export async function createVaultOverlay<E extends Record<string, unknown>>(
@@ -297,33 +392,56 @@ export async function createVaultOverlay<E extends Record<string, unknown>>(
   const keyEnv = opts.lockboxKeyEnv || DEFAULT_KEY_ENV
   const lockboxKey = opts.lockboxKey ?? String(rawEnv[keyEnv] ?? '')
   const db = (opts.db ?? (rawEnv.DB as D1DatabaseLike | undefined)) || null
-  if (!db || !isLockboxKeyReady(lockboxKey)) return env
-
-  const table = sanitizeTableName(opts.tableName)
-  let rows: Array<{ key?: string; value_enc?: string; hint?: string | null; updated_at?: string | null }>
-  try {
-    const res = await db
-      .prepare(`SELECT key, value_enc, hint, updated_at FROM ${table}`)
-      .all<{ key?: string; value_enc?: string; hint?: string | null; updated_at?: string | null }>()
-    rows = res?.results || []
-  } catch {
-    return env
-  }
 
   const decrypted: Record<string, string> = {}
   const meta: Record<string, VaultOverlayMetaEntry> = {}
-  for (const row of rows) {
-    const key = row?.key
-    if (!key || !isAllowedKey(opts.allowlist, key)) continue
-    if (typeof row.value_enc !== 'string' || !row.value_enc) continue
-    const val = await decryptVaultValue(lockboxKey, key, row.value_enc)
-    if (val === null || val === '') continue
-    decrypted[key] = val
-    meta[key] = { hint: row.hint ?? null, updated_at: row.updated_at ?? null }
+  if (db && isLockboxKeyReady(lockboxKey)) {
+    const table = sanitizeTableName(opts.tableName)
+    let rows: Array<{ key?: string; value_enc?: string; hint?: string | null; updated_at?: string | null }> = []
+    try {
+      const res = await db
+        .prepare(`SELECT key, value_enc, hint, updated_at FROM ${table}`)
+        .all<{ key?: string; value_enc?: string; hint?: string | null; updated_at?: string | null }>()
+      rows = res?.results || []
+    } catch {
+      rows = []
+    }
+    for (const row of rows) {
+      const key = row?.key
+      if (!key || !isAllowedKey(opts.allowlist, key)) continue
+      if (typeof row.value_enc !== 'string' || !row.value_enc) continue
+      const val = await decryptVaultValue(lockboxKey, key, row.value_enc)
+      if (val === null || val === '') continue
+      decrypted[key] = val
+      meta[key] = { hint: row.hint ?? null, updated_at: row.updated_at ?? null }
+    }
   }
 
-  const overlay = { ...rawEnv, ...decrypted } as E
-  return attachOverlayMeta(overlay, rawEnv, meta)
+  const missingKeys: string[] = []
+  if (opts.hubShared) {
+    for (const key of Object.keys(opts.allowlist)) {
+      if (Object.prototype.hasOwnProperty.call(decrypted, key)) continue
+      const rawVal = rawEnv[key]
+      const hasEnv = rawVal !== undefined && rawVal !== null && String(rawVal) !== ''
+      if (!hasEnv) missingKeys.push(key)
+    }
+  }
+
+  const hubValues = opts.hubShared && missingKeys.length > 0
+    ? await fetchHubSharedCredentials(rawEnv, missingKeys, opts.hubShared)
+    : {}
+  const hubMeta: Record<string, { hint: string | null }> = {}
+  for (const [key, val] of Object.entries(hubValues)) {
+    const spec = opts.allowlist[key]
+    hubMeta[key] = { hint: spec && spec.secret ? computeVaultHint(key, spec, val) : null }
+  }
+
+  if (Object.keys(decrypted).length === 0 && Object.keys(hubValues).length === 0) {
+    return env
+  }
+
+  const overlay = { ...rawEnv, ...hubValues, ...decrypted } as E
+  return attachOverlayMeta(overlay, rawEnv, meta, hubMeta)
 }
 
 export function buildVaultSummary(
@@ -338,6 +456,7 @@ export function buildVaultSummary(
 ): VaultSummary {
   const rawEnv = getRawEnv(env || {})
   const vaultMeta = getVaultMeta(env || {})
+  const hubMeta = getHubVaultMeta(env || {})
   const keyEnv = opts.lockboxKeyEnv || DEFAULT_KEY_ENV
   const lockboxKey = opts.lockboxKey ?? String(rawEnv[keyEnv] ?? '')
   const hintFn = opts.computeHint || computeVaultHint
@@ -345,17 +464,21 @@ export function buildVaultSummary(
 
   for (const [key, spec] of Object.entries(opts.allowlist)) {
     const meta = Object.prototype.hasOwnProperty.call(vaultMeta, key) ? vaultMeta[key] : null
+    const hubEntry = Object.prototype.hasOwnProperty.call(hubMeta, key) ? hubMeta[key] : null
     const rawVal = rawEnv[key]
     const activeVal = env ? env[key] : undefined
     const hasVault = meta !== null
     const hasEnv = rawVal !== undefined && rawVal !== null && String(rawVal) !== ''
-    const source: 'vault' | 'env' | null = hasVault ? 'vault' : hasEnv ? 'env' : null
+    const hasHub = !hasVault && !hasEnv && hubEntry !== null
+    const source: 'vault' | 'env' | 'hub' | null = hasVault ? 'vault' : hasEnv ? 'env' : hasHub ? 'hub' : null
     const configured = source !== null
     const hint = hasVault
       ? meta.hint
       : hasEnv && spec.secret
         ? hintFn(key, spec, String(rawVal))
-        : null
+        : hasHub && spec.secret
+          ? (hubEntry.hint ?? hintFn(key, spec, String(activeVal ?? '')))
+          : null
     items[key] = {
       key,
       group: spec.group,
@@ -497,6 +620,7 @@ export async function handleVaultRequest(
       lockboxKey,
       lockboxKeyEnv: keyEnv,
       tableName: table,
+      hubShared: opts.hubShared,
     })
 
     return jsonResp(

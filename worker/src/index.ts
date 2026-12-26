@@ -33,6 +33,7 @@ import { QR_HELP_HTML } from './help-page.ts';
 import { ogCardPngResponse } from './og-card.ts';
 import { PLATFORM_CORE_VERSION } from './platform-core/index.ts';
 import { renderRobotsTxt, renderSitemapXml, textResponse } from './platform-core/seo/robots-sitemap.ts';
+import { errorPageResponse, wantsHtmlError } from './platform-core/ui/error-page.ts';
 import { handleAutomationManifest, handleMcpDiscovery, handleOEmbed } from './discovery.ts';
 
 export type { Env };
@@ -523,6 +524,25 @@ export default {
       return env.ASSETS.fetch(rewriteAsset(request, '/pricing.html'));
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    if (assetRes.status === 404 && wantsHtmlError(request)) {
+      const res = errorPageResponse(request, {
+        status: 404,
+        brandName: 'QR Studio',
+        title: 'Page not found',
+        message: 'We could not find that shortlink or page.',
+        accentLight: '#0F766E',
+        accentDark: '#2DD4BF',
+        links: [
+          { label: 'Home', href: '/', primary: true },
+          { label: 'About', href: '/about' },
+          { label: 'Help', href: '/help' },
+        ],
+      });
+      return method === 'HEAD'
+        ? new Response(null, { status: res.status, headers: res.headers })
+        : res;
+    }
+    return assetRes;
   },
 };
