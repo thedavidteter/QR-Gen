@@ -1044,6 +1044,44 @@
       }
     }
 
+    /* Real Room Proof Strip */
+    .room-proof-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    @media (max-width: 760px) {
+      .room-proof-grid { grid-template-columns: 1fr; }
+    }
+    .room-proof-card {
+      background: var(--sheet);
+      border: 1px solid var(--rule-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .room-proof-card img {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      display: block;
+      background: var(--plate);
+    }
+    .room-proof-body {
+      padding: 14px 16px;
+    }
+    .room-proof-body h3 {
+      margin: 4px 0;
+      font-size: 1.05rem;
+    }
+    .room-proof-body p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
     /* Clean Print Output */
     @media print {
       html, body {
@@ -1137,8 +1175,8 @@
               with no account, no watermarks, and no expiration.
             </p>
             <div class="cta-row">
-              <a class="btn btn-primary" href="/">Open QR Studio</a>
-              <a class="btn" href="/pricing">See What&rsquo;s Free</a>
+              <a class="btn btn-primary" href="/">Create a free QR code</a>
+              <a class="btn" href="/pricing">See what&rsquo;s free</a>
             </div>
             <p class="proof-meta-note">
               Free forever for static codes &middot; Pairs with <a href="https://tickets.setandsignal.com">OpenTix</a> &amp; <a href="https://partners.setandsignal.com">Partners</a>.
@@ -1206,6 +1244,38 @@
           </li>
         </ul>
       </div>
+
+      <section id="real-rooms" class="proof-section">
+        <p class="section-eyebrow">Field Proof &middot; In Real Rooms</p>
+        <h2>Printed and scanned across live rooms</h2>
+        <p class="sub">From bar menus to weekly show flyers, every export preserves crisp edges and scan margins.</p>
+        <div class="room-proof-grid">
+          <article class="room-proof-card">
+            <img src="https://setandsignal.com/api/v1/public/poster-art/library/54aee19cc6d5fd5c7b4860.jpg" alt="Printed sticker on a table menu inside a dimly lit venue" loading="lazy" />
+            <div class="room-proof-body">
+              <span class="plate-code">Proof 01 &middot; Table Menus</span>
+              <h3>Table tents &amp; bar menus</h3>
+              <p>High-contrast quiet zones built to scan cleanly in dim rooms.</p>
+            </div>
+          </article>
+          <article class="room-proof-card">
+            <img src="https://setandsignal.com/api/v1/public/poster-art/posters/ev-thursday-night-comedy-20261001/shot1/t-v1" alt="Live comedy crowd seated inside a brick-wall room" loading="lazy" />
+            <div class="room-proof-body">
+              <span class="plate-code">Proof 02 &middot; Flyers</span>
+              <h3>Weekly show flyers &amp; posters</h3>
+              <p>Vector SVG exports drop straight into print flyers and stage handbills.</p>
+            </div>
+          </article>
+          <article class="room-proof-card">
+            <img src="https://setandsignal.com/api/v1/public/poster-art/library/0f0f1e461bac80bb7d8580.jpg" alt="Crowd watching an acoustic set inside a live music venue" loading="lazy" />
+            <div class="room-proof-body">
+              <span class="plate-code">Proof 03 &middot; Dynamic Links</span>
+              <h3>Live venues &amp; community nights</h3>
+              <p>Update a printed flyer&rsquo;s link anytime with free dynamic shortlinks.</p>
+            </div>
+          </article>
+        </div>
+      </section>
 
       <section id="icp" class="proof-section">
         <p class="section-eyebrow">Job Ticket &middot; Press Brief</p>
@@ -1343,7 +1413,7 @@
           </article>
         </div>
         <div class="cta-row" style="margin-top:20px;">
-          <a class="btn" href="https://setandsignal.com/stacks/print-and-flyers">Pair with Flyers &amp; Tickets &rarr;</a>
+          <a class="btn" href="https://setandsignal.com/stacks/print-and-flyers">Pair with Flyers &amp; Tickets</a>
         </div>
       </section>
 
@@ -1355,7 +1425,7 @@
           </div>
           <div class="cta-row">
             <a class="btn btn-primary" href="/">Launch QR Studio</a>
-            <a class="btn" href="https://setandsignal.com/stacks/print-and-flyers">Pair with Flyers &amp; Tickets &rarr;</a>
+            <a class="btn" href="https://setandsignal.com/stacks/print-and-flyers">Pair with Flyers &amp; Tickets</a>
           </div>
         </div>
       </section>
