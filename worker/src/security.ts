@@ -86,7 +86,7 @@ export function sanitizeNextPath(raw: string | null | undefined, fallback = '/')
 }
 
 export function isPrivateOrBlockedHost(hostname: string): boolean {
-  const h = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const h = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   if (!h) return true;
   if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) {
     return true;
@@ -96,9 +96,15 @@ export function isPrivateOrBlockedHost(hostname: string): boolean {
   // IPv6 private/link-local/ULA check
   if (h.includes(':')) {
     if (/^(fc|fd|fe8|fe9|fea|feb)/i.test(h)) return true;
-    // IPv4-mapped IPv6
+    // IPv4-mapped IPv6 (dotted-quad and canonical hex forms)
     const mapped = h.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
     if (mapped) return isPrivateOrBlockedHost(mapped[1]);
+    const mappedHex = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+    if (mappedHex) {
+      const hi = parseInt(mappedHex[1], 16);
+      const lo = parseInt(mappedHex[2], 16);
+      return isPrivateOrBlockedHost(`${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`);
+    }
   }
 
   // IPv4 checks
@@ -125,6 +131,9 @@ export function validateDestinationUrl(
 ): { ok: true; url: string } | { ok: false; error: string } {
   if (typeof rawUrl !== 'string') {
     return { ok: false, error: 'Destination URL is required.' };
+  }
+  if (/[\u0000-\u001f\u007f]/.test(rawUrl)) {
+    return { ok: false, error: 'Destination URL must not contain control characters.' };
   }
   const trimmed = rawUrl.trim();
   if (!trimmed || trimmed.length > 2048) {

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import worker, { checkPlatformAdminAuth } from '../src/index.ts';
 import { signSession } from '../src/auth.ts';
-import { FREE_PREVIEW_MAX_LINKS_PER_ORG } from '../src/links-api.ts';
+import { FREE_PREVIEW_MAX_LINKS_PER_ORG, isHouseTenant } from '../src/links-api.ts';
 import { buildRedirectUrl, validateDestinationUrl, validateSlug } from '../src/security.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -288,7 +288,10 @@ test('security validators block SSRF, self-redirect loops, reserved slugs, and p
   assert.equal(validateDestinationUrl('https://setandsignal.com/shows').ok, true);
   assert.equal(validateDestinationUrl('javascript:alert(1)').ok, false);
   assert.equal(validateDestinationUrl('http://localhost:8787/test').ok, false);
+  assert.equal(validateDestinationUrl('http://localhost./').ok, false);
   assert.equal(validateDestinationUrl('http://127.0.0.1/admin').ok, false);
+  assert.equal(validateDestinationUrl('http://[::ffff:127.0.0.1]/').ok, false);
+  assert.equal(validateDestinationUrl('http://[::ffff:7f00:1]/').ok, false);
   assert.equal(validateDestinationUrl('http://169.254.169.254/latest/meta-data').ok, false);
   assert.equal(validateDestinationUrl('https://user:pass@example.com/').ok, false);
   assert.equal(validateDestinationUrl('https://qr.setandsignal.com/r/abc', 'https://qr.setandsignal.com').ok, false);
@@ -1603,4 +1606,405 @@ test('unmatched browser route returns branded HTML 404 while /api/* returns JSON
   );
   assert.ok(apiRes.status >= 400);
   assert.doesNotMatch(apiRes.headers.get('content-type') || '', /^text\/html/);
+});
+
+test('POST /v1/links/mint and GET /v1/links enforce dual-read auth, validate URLs, support idempotency/409, and redirect via /q and /r', async () => {
+  const { env, kv } = makeEnv(
+    {
+      PLATFORM_ADMIN_TOKEN: 'legacy-fleet-tok',
+      ADMIN_TOKEN: 'should-not-mint-tok',
+      PLATFORM_ADMIN_TOKEN_STORE: { async get() { return 'store-fleet-tok'; } },
+    },
+    { withDb: true, withKv: true },
+  );
+
+  // Contract advertises fleet endpoints
+  const contract = await (await worker.fetch(new Request('https://qr.setandsignal.com/api/contract'), env)).json();
+  assert.equal(contract.endpoints.linksMint, '/v1/links/mint');
+  assert.equal(contract.endpoints.v1Links, '/v1/links');
+
+  // Wrong methods -> 405
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/v1/links/mint', { method: 'GET' }), env)).status,
+    405,
+  );
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/v1/links', { method: 'POST' }), env)).status,
+    405,
+  );
+
+  // Fail-closed 401: missing token, wrong token, ADMIN_TOKEN, legacy token when store active, unconfigured env
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/v1/links/mint', { method: 'POST', body: '{}' }), env)).status,
+    401,
+  );
+  assert.equal(
+    (await worker.fetch(new Request('https://qr.setandsignal.com/v1/links'), env)).status,
+    401,
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/v1/links/mint', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer should-not-mint-tok', 'content-type': 'application/json' },
+          body: JSON.stringify({ targetUrl: 'https://setandsignal.com/events' }),
+        }),
+        env,
+      )
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/v1/links/mint', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer legacy-fleet-tok', 'content-type': 'application/json' },
+          body: JSON.stringify({ targetUrl: 'https://setandsignal.com/events' }),
+        }),
+        env,
+      )
+    ).status,
+    401,
+  );
+  const noSecretEnv = makeEnv({ PLATFORM_ADMIN_TOKEN: undefined, PLATFORM_ADMIN_TOKEN_STORE: undefined, ADMIN_TOKEN: 'only-admin' }, { withDb: true }).env;
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/v1/links/mint', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer only-admin', 'content-type': 'application/json' },
+          body: JSON.stringify({ targetUrl: 'https://setandsignal.com/events' }),
+        }),
+        noSecretEnv,
+      )
+    ).status,
+    401,
+  );
+
+  const storeAuth = { Authorization: 'Bearer store-fleet-tok', 'content-type': 'application/json' };
+
+  // URL scheme & control character validation -> 400
+  for (const badUrl of [
+    '',
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:msgbox(1)',
+    'ftp://example.com/file',
+    'https://example.com/a\r\nX-Injected: 1',
+    'https://example.com/a\nb',
+    'https://example.com/a\x00b',
+    'https://example.com/a\tb',
+    'http://127.0.0.1/secret',
+    'http://localhost./',
+    'http://[::ffff:127.0.0.1]/',
+    'http://[::ffff:7f00:1]/',
+    'https://qr.setandsignal.com/q/loop',
+  ]) {
+    const res = await worker.fetch(
+      new Request('https://qr.setandsignal.com/v1/links/mint', {
+        method: 'POST',
+        headers: storeAuth,
+        body: JSON.stringify({ targetUrl: badUrl }),
+      }),
+      env,
+    );
+    assert.equal(res.status, 400, `expected 400 for targetUrl=${JSON.stringify(badUrl)}`);
+  }
+
+  // Invalid code & orgId -> 400
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/v1/links/mint', {
+          method: 'POST',
+          headers: storeAuth,
+          body: JSON.stringify({ targetUrl: 'https://setandsignal.com/ok', code: 'health' }),
+        }),
+        env,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/v1/links/mint', {
+          method: 'POST',
+          headers: storeAuth,
+          body: JSON.stringify({ targetUrl: 'https://setandsignal.com/ok', orgId: 'bad org!' }),
+        }),
+        env,
+      )
+    ).status,
+    400,
+  );
+
+  // Successful mint (201) via Secrets Store token
+  const mintRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/links/mint', {
+      method: 'POST',
+      headers: storeAuth,
+      body: JSON.stringify({
+        targetUrl: 'https://tickets.setandsignal.com/events/friday-show#tickets',
+        code: 'fri-show',
+        label: 'Friday Show Poster',
+        tags: ['poster', 'studio'],
+        eventId: 'ev_fri_1',
+        orgId: 'setandsignal',
+      }),
+    }),
+    env,
+  );
+  assert.equal(mintRes.status, 201);
+  const minted = await mintRes.json();
+  assert.equal(minted.ok, true);
+  assert.equal(minted.code, 'fri-show');
+  assert.equal(minted.shortUrl, 'https://qr.setandsignal.com/r/fri-show');
+  assert.equal(minted.qrUrl, 'https://qr.setandsignal.com/q/fri-show');
+  assert.equal(minted.targetUrl, 'https://tickets.setandsignal.com/events/friday-show#tickets');
+  assert.equal(minted.created, true);
+  assert.equal(minted.active, true);
+  assert.equal(kv.map.has('link:fri-show'), true);
+
+  // Existing /q/:code and /r/:code redirects continue to work seamlessly
+  const qHit = await worker.fetch(new Request('https://qr.setandsignal.com/q/fri-show'), env);
+  assert.equal(qHit.status, 302);
+  assert.equal(qHit.headers.get('location'), 'https://tickets.setandsignal.com/events/friday-show#tickets');
+  const rHit = await worker.fetch(new Request('https://qr.setandsignal.com/r/fri-show'), env);
+  assert.equal(rHit.status, 302);
+  assert.equal(rHit.headers.get('location'), 'https://tickets.setandsignal.com/events/friday-show#tickets');
+
+  // Idempotent replay (200) with same code, org & target
+  const replayRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/links/mint', {
+      method: 'POST',
+      headers: storeAuth,
+      body: JSON.stringify({
+        targetUrl: 'https://tickets.setandsignal.com/events/friday-show#tickets',
+        code: 'fri-show',
+      }),
+    }),
+    env,
+  );
+  assert.equal(replayRes.status, 200);
+  const replayed = await replayRes.json();
+  assert.equal(replayed.ok, true);
+  assert.equal(replayed.code, 'fri-show');
+  assert.equal(replayed.shortUrl, 'https://qr.setandsignal.com/r/fri-show');
+  assert.equal(replayed.targetUrl, 'https://tickets.setandsignal.com/events/friday-show#tickets');
+  assert.equal(replayed.created, false);
+  assert.equal(replayed.active, true);
+
+  // Inactive replayed shortlink reports active: false
+  await worker.fetch(
+    new Request(`https://qr.setandsignal.com/api/links/${minted.id}`, {
+      method: 'PATCH',
+      headers: storeAuth,
+      body: JSON.stringify({ active: false }),
+    }),
+    env,
+  );
+  const inactiveReplayRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/links/mint', {
+      method: 'POST',
+      headers: storeAuth,
+      body: JSON.stringify({
+        targetUrl: 'https://tickets.setandsignal.com/events/friday-show#tickets',
+        code: 'fri-show',
+      }),
+    }),
+    env,
+  );
+  assert.equal(inactiveReplayRes.status, 200);
+  const inactiveReplayed = await inactiveReplayRes.json();
+  assert.equal(inactiveReplayed.created, false);
+  assert.equal(inactiveReplayed.active, false);
+
+  // Collision (409) with different target URL
+  const diffTarget = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/links/mint', {
+      method: 'POST',
+      headers: storeAuth,
+      body: JSON.stringify({
+        targetUrl: 'https://tickets.setandsignal.com/events/other-show',
+        code: 'fri-show',
+        orgId: 'setandsignal',
+      }),
+    }),
+    env,
+  );
+  assert.equal(diffTarget.status, 409);
+
+  // Collision (409) with same target URL but different orgId
+  const diffOrg = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/links/mint', {
+      method: 'POST',
+      headers: storeAuth,
+      body: JSON.stringify({
+        targetUrl: 'https://tickets.setandsignal.com/events/friday-show#tickets',
+        code: 'fri-show',
+        orgId: 'other-tenant',
+      }),
+    }),
+    env,
+  );
+  assert.equal(diffOrg.status, 409);
+
+  // Secrets Store fallback: store throws -> legacy PLATFORM_ADMIN_TOKEN works
+  const fallbackEnv = {
+    ...env,
+    PLATFORM_ADMIN_TOKEN_STORE: { async get() { throw new Error('store temporarily unavailable'); } },
+  };
+  const autoMintRes = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/links/mint', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer legacy-fleet-tok', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        targetUrl: 'https://setandsignal.com',
+        label: 'Auto Code Link',
+        orgId: 'venue-alpha',
+        eventId: 'ev_alpha_9',
+        tags: 'flyer,door',
+      }),
+    }),
+    fallbackEnv,
+  );
+  assert.equal(autoMintRes.status, 201);
+  const autoMinted = await autoMintRes.json();
+  assert.equal(autoMinted.ok, true);
+  assert.equal(autoMinted.created, true);
+  assert.equal(autoMinted.targetUrl, 'https://setandsignal.com/');
+  assert.ok(autoMinted.code.length >= 6);
+
+  // GET /v1/links listing & filters
+  const listAll = await (
+    await worker.fetch(new Request('https://qr.setandsignal.com/v1/links', { headers: storeAuth }), env)
+  ).json();
+  assert.equal(listAll.ok, true);
+  assert.equal(listAll.count, 2);
+
+  for (const qs of ['?limit=abc', '?limit=']) {
+    const limRes = await worker.fetch(
+      new Request(`https://qr.setandsignal.com/v1/links${qs}`, { headers: storeAuth }),
+      env,
+    );
+    assert.equal(limRes.status, 200, `expected 200 for GET /v1/links${qs}`);
+    assert.equal((await limRes.json()).count, 2);
+  }
+
+  const listByOrg = await (
+    await worker.fetch(
+      new Request('https://qr.setandsignal.com/v1/links?orgId=venue-alpha&eventId=ev_alpha_9', { headers: storeAuth }),
+      env,
+    )
+  ).json();
+  assert.equal(listByOrg.count, 1);
+  assert.equal(listByOrg.links[0].code, autoMinted.code);
+  assert.equal(listByOrg.links[0].targetUrl, 'https://setandsignal.com/');
+  assert.deepEqual(listByOrg.links[0].tags, ['flyer', 'door']);
+
+  const listBadOrg = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/links?orgId=invalid%20slug!', { headers: storeAuth }),
+    env,
+  );
+  assert.equal(listBadOrg.status, 400);
+
+  const headList = await worker.fetch(
+    new Request('https://qr.setandsignal.com/v1/links', { method: 'HEAD', headers: storeAuth }),
+    env,
+  );
+  assert.equal(headList.status, 200);
+  assert.equal(await headList.text(), '');
+});
+
+test('Tenant #1 (setandsignal) bypasses 100-link Free Founding Preview cap on single and batch creates while other free orgs hit 402', async () => {
+  assert.equal(isHouseTenant('setandsignal'), true);
+  assert.equal(isHouseTenant('  SETANDSIGNAL '), true);
+  assert.equal(isHouseTenant('other-org'), false);
+  assert.equal(isHouseTenant(null), false);
+
+  const { db, env } = makeEnv({ FREE_PREVIEW_MODE: 'true' }, { withDb: true, withKv: true });
+
+  const houseJwt = await signSession(env.JWT_SECRET, {
+    sub: 'acc_house_admin',
+    email: 'ops@setandsignal.com',
+    name: 'House Admin',
+    role: 'admin',
+    hubRole: 'admin',
+    orgSlug: 'setandsignal',
+  });
+  const guestJwt = await signSession(env.JWT_SECRET, {
+    sub: 'acc_guest_admin',
+    email: 'owner@guest-venue.example',
+    name: 'Guest Owner',
+    role: 'admin',
+    hubRole: 'admin',
+    orgSlug: 'guest-venue',
+  });
+
+  // Seed 100 links for BOTH orgs with neither having a paid orgs row
+  for (let i = 0; i < FREE_PREVIEW_MAX_LINKS_PER_ORG; i++) {
+    db.raw
+      .prepare(
+        "INSERT INTO qr_links (id, code, owner_id, org_slug, title, destination_url) VALUES (?, ?, 'acc_house_admin', 'setandsignal', ?, 'https://setandsignal.com/')",
+      )
+      .run(`lnk_h_${i}`, `hs${i}`, `House ${i}`);
+    db.raw
+      .prepare(
+        "INSERT INTO qr_links (id, code, owner_id, org_slug, title, destination_url) VALUES (?, ?, 'acc_guest_admin', 'guest-venue', ?, 'https://setandsignal.com/')",
+      )
+      .run(`lnk_g_${i}`, `gs${i}`, `Guest ${i}`);
+  }
+
+  // Non-house free org hits 402 on single & batch creates
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/api/links', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${guestJwt}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ title: 'Blocked 101', destinationUrl: 'https://setandsignal.com/events' }),
+        }),
+        env,
+      )
+    ).status,
+    402,
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://qr.setandsignal.com/api/links/batch', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${guestJwt}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ destinationUrl: 'https://setandsignal.com/events', areas: [{ name: 'Door', code: 'DR' }], count: 1 }),
+        }),
+        env,
+      )
+    ).status,
+    402,
+  );
+
+  // Tenant #1 (setandsignal) bypasses preview cap on both single & batch creates
+  const houseSingle = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${houseJwt}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'House 101', destinationUrl: 'https://setandsignal.com/events' }),
+    }),
+    env,
+  );
+  assert.equal(houseSingle.status, 201);
+
+  const houseBatch = await worker.fetch(
+    new Request('https://qr.setandsignal.com/api/links/batch', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${houseJwt}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ destinationUrl: 'https://setandsignal.com/events', areas: [{ name: 'Lobby', code: 'LB' }], count: 2 }),
+    }),
+    env,
+  );
+  assert.equal(houseBatch.status, 201);
+  assert.equal((await houseBatch.json()).count, 2);
 });

@@ -18,6 +18,7 @@ import {
 import { handleRedirect } from './redirect.ts';
 import {
   FREE_PREVIEW_MAX_LINKS_PER_ORG,
+  handleFleetLinksApi,
   handleLinksAndHubApi,
 } from './links-api.ts';
 import { normalizeOrgSlug } from './platform-core/org/org-link.ts';
@@ -150,6 +151,8 @@ export default {
             webhooksSquare: '/v1/webhooks/square',
             checkoutEmbed: '/embed/ss-checkout.js',
             links: '/api/links',
+            v1Links: '/v1/links',
+            linksMint: '/v1/links/mint',
             batchLinks: '/api/links/batch',
             syncReflinks: '/api/links/sync-reflinks',
             hubEvents: '/api/hub/events',
@@ -443,6 +446,10 @@ export default {
       const authRes = await handleAuthRoutes(request, env, pathname);
       if (authRes) return authRes;
     }
+
+    // Fleet Shortlink Mint & Listing API (`/v1/links/mint`, `/v1/links`)
+    const fleetLinksRes = await handleFleetLinksApi(request, env, pathname);
+    if (fleetLinksRes) return fleetLinksRes;
 
     // Authenticated Links, Hub Sync & Analytics API
     const apiRes = await handleLinksAndHubApi(request, env, pathname);
