@@ -200,6 +200,8 @@ export async function startAuthorize(d: OAuthDeps, q: URLSearchParams, consentPa
   const resource = (q.get('resource') || '').slice(0, 300)
   const platform = wantsPlatform(q.get('scope') || '', resource)
   const signin = !platform && wantsSignin(q.get('scope') || '')
+  const rawPrompt = String(q.get('prompt') || '').trim().toLowerCase()
+  const prompt = rawPrompt === 'login' || rawPrompt === 'select_account' || rawPrompt === 'consent' ? rawPrompt : ''
   const req = {
     clientId: q.get('client_id'),
     clientName: client.name,
@@ -209,7 +211,8 @@ export async function startAuthorize(d: OAuthDeps, q: URLSearchParams, consentPa
     resource,
     platform,
     signin,
-    first: signin && firstParty(d, redirectUri),
+    prompt,
+    first: !prompt && signin && firstParty(d, redirectUri),
     at: nowOf(d),
   }
   await d.kv.put(d.kvKey('oauth:req:' + rid), JSON.stringify(req), { expirationTtl: REQUEST_TTL_SEC })

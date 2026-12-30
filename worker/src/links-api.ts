@@ -14,16 +14,18 @@ import type {
 import {
   DEFAULT_PUBLIC_ORIGIN,
   cleanOptionalText,
+  extractBearerToken,
   generateShortCode,
   jsonResponse,
   nonEmpty,
   randomId,
   sanitizeCsvCell,
   slugifyPart,
+  timingSafeEqualStr,
   validateDestinationUrl,
   validateSlug,
 } from './security.ts';
-import { resolveApiActor } from './auth.ts';
+import { resolveApiActor, resolvePlatformAdminToken } from './auth.ts';
 import { fetchHubEvents, fetchHubReflinks } from './hub-sync.ts';
 import { normalizeOrgSlug } from './platform-core/org/org-link.ts';
 import type { D1DatabaseLike as CoreD1DatabaseLike } from './platform-core/env-types.ts';
@@ -32,6 +34,11 @@ import { deleteLinkCache, warmLinkCache } from './redirect.ts';
 
 export const FREE_PREVIEW_MAX_LINKS_PER_ORG = 100;
 export const FREE_PREVIEW_LIMIT_MESSAGE = 'Free Founding Preview limit reached';
+export const HOUSE_TENANT_SLUG = 'setandsignal';
+
+export function isHouseTenant(orgSlug: string | null | undefined): boolean {
+  return normalizeOrgSlug(orgSlug) === HOUSE_TENANT_SLUG;
+}
 
 function isFreePreviewMode(env: Env): boolean {
   return String(env.FREE_PREVIEW_MODE ?? '').trim().toLowerCase() === 'true';
@@ -230,6 +237,316 @@ function normalizeStyleJson(raw: unknown): string {
     out.subCaption = obj.subCaption.trim().slice(0, 80);
   }
   return JSON.stringify(out);
+}
+
+async function isFleetAdminAuthorized(request: Request, env: Env): Promise<boolean> {
+  const expected = await resolvePlatformAdminToken(env);
+  if (!expected) return false;
+  const presented = extractBearerToken(request);
+  if (!presented) return false;
+  return timingSafeEqualStr(presented, expected);
+}
+
+function parseTagsJson(tagsJson: string): string[] {
+  try {
+    const parsed = JSON.parse(tagsJson || '[]');
+    if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+  } catch {
+    /* ignore malformed tags */
+  }
+  return [];
+}
+
+function isUniqueConstraintError(err: unknown): boolean {
+  return /UNIQUE constraint failed/i.test(String(err ?? ''));
+}
+
+/**
+ * Fleet-authenticated shortlink mint & listing API (`POST /v1/links/mint`, `GET /v1/links`).
+ * Strictly gated by dual-read `PLATFORM_ADMIN_TOKEN_STORE` / `PLATFORM_ADMIN_TOKEN`.
+ */
+export async function handleFleetLinksApi(
+  request: Request,
+  env: Env,
+  pathname: string,
+): Promise<Response | null> {
+  if (pathname !== '/v1/links/mint' && pathname !== '/v1/links') return null;
+
+  const method = request.method.toUpperCase();
+  const url = new URL(request.url);
+  const publicOrigin = publicOriginOf(env);
+
+  if (pathname === '/v1/links/mint') {
+    if (method !== 'POST') {
+      return jsonResponse({ error: 'method_not_allowed' }, 405, method, NO_STORE);
+    }
+    if (!(await isFleetAdminAuthorized(request, env))) {
+      return jsonResponse({ error: 'unauthorized' }, 401, method, NO_STORE);
+    }
+    if (!env.DB) {
+      return jsonResponse({ error: 'database_unavailable' }, 503, method, NO_STORE);
+    }
+    const db = env.DB;
+
+    const body = await readJsonBody(request);
+    if (!body) {
+      return jsonResponse({ error: 'Invalid JSON body.' }, 400, method, NO_STORE);
+    }
+
+    const rawTarget = body.targetUrl ?? body.destinationUrl ?? body.destination_url;
+    const targetCheck = validateDestinationUrl(rawTarget, publicOrigin);
+    if (!targetCheck.ok) {
+      return jsonResponse({ error: targetCheck.error }, 400, method, NO_STORE);
+    }
+
+    const rawOrg = body.orgId ?? body.orgSlug ?? body.org_slug;
+    let orgSlug = HOUSE_TENANT_SLUG;
+    if (rawOrg !== undefined && rawOrg !== null && String(rawOrg).trim() !== '') {
+      const normalized = normalizeOrgSlug(rawOrg);
+      if (!normalized) {
+        return jsonResponse({ error: 'Invalid orgId.' }, 400, method, NO_STORE);
+      }
+      orgSlug = normalized;
+    }
+
+    const rawCode = body.code ?? body.slug;
+    let requestedCode: string | null = null;
+    if (rawCode !== undefined && rawCode !== null && String(rawCode).trim() !== '') {
+      const slugCheck = validateSlug(rawCode);
+      if (!slugCheck.ok) {
+        return jsonResponse({ error: slugCheck.error }, 400, method, NO_STORE);
+      }
+      requestedCode = slugCheck.slug;
+    }
+
+    const respondExisting = async (existing: QrLink): Promise<Response> => {
+      if (existing.org_slug === orgSlug && existing.destination_url === targetCheck.url) {
+        if (existing.active === 1) {
+          await warmLinkCache(env, {
+            id: existing.id,
+            code: existing.code,
+            destination_url: existing.destination_url,
+            utm_source: existing.utm_source,
+            utm_medium: existing.utm_medium,
+            utm_campaign: existing.utm_campaign,
+            utm_content: existing.utm_content,
+            active: existing.active,
+            expires_at: existing.expires_at,
+          });
+        }
+        return jsonResponse(
+          {
+            ok: true,
+            code: existing.code,
+            shortUrl: `${publicOrigin}/r/${encodeURIComponent(existing.code)}`,
+            qrUrl: `${publicOrigin}/q/${encodeURIComponent(existing.code)}`,
+            targetUrl: existing.destination_url,
+            created: false,
+            active: existing.active === 1,
+            id: existing.id,
+            orgId: existing.org_slug,
+            label: existing.title,
+            eventId: existing.event_id,
+            tags: parseTagsJson(existing.tags_json),
+          },
+          200,
+          method,
+          NO_STORE,
+        );
+      }
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'Shortlink code already exists for a different target or organization.',
+          code: existing.code,
+        },
+        409,
+        method,
+        NO_STORE,
+      );
+    };
+
+    if (requestedCode) {
+      const existing = await db
+        .prepare('SELECT * FROM qr_links WHERE code = ? LIMIT 1')
+        .bind(requestedCode)
+        .first<QrLink>();
+      if (existing) return respondExisting(existing);
+    }
+
+    const code = requestedCode ?? (await allocateUniqueCode(db));
+    const id = randomId('lnk', 8);
+    const nowIso = new Date().toISOString();
+    const label = cleanOptionalText(body.label ?? body.title, 140) || new URL(targetCheck.url).hostname;
+    const eventId = cleanOptionalText(body.eventId ?? body.event_id, 128);
+    const tagsJson = normalizeTagsJson(body.tags);
+
+    const row: QrLink = {
+      id,
+      code,
+      owner_id: 'system:platform',
+      org_slug: orgSlug,
+      title: label,
+      destination_url: targetCheck.url,
+      source_kind: 'custom',
+      source_id: null,
+      entity_type: eventId ? 'event' : 'custom',
+      entity_id: eventId,
+      event_id: eventId,
+      event_name: null,
+      promoter: null,
+      surface: null,
+      utm_source: null,
+      utm_medium: null,
+      utm_campaign: null,
+      utm_content: null,
+      tags_json: tagsJson,
+      qr_style_json: '{}',
+      batch_id: null,
+      active: 1,
+      expires_at: null,
+      scans_total: 0,
+      human_scans: 0,
+      bot_previews: 0,
+      qr_scans: 0,
+      link_clicks: 0,
+      first_scan_at: null,
+      last_scan_at: null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    try {
+      await db
+        .prepare(
+          `INSERT INTO qr_links (
+             id, code, owner_id, org_slug, title, destination_url, source_kind, source_id,
+             entity_type, entity_id, event_id, event_name, promoter, surface,
+             utm_source, utm_medium, utm_campaign, utm_content, tags_json, qr_style_json,
+             batch_id, active, expires_at, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, NULL, ?, '{}', NULL, 1, NULL, ?, ?)`,
+        )
+        .bind(
+          row.id,
+          row.code,
+          row.owner_id,
+          row.org_slug,
+          row.title,
+          row.destination_url,
+          row.source_kind,
+          row.entity_type,
+          row.entity_id,
+          row.event_id,
+          row.tags_json,
+          row.created_at,
+          row.updated_at,
+        )
+        .run();
+    } catch (err) {
+      if (isUniqueConstraintError(err) && requestedCode) {
+        const raced = await db
+          .prepare('SELECT * FROM qr_links WHERE code = ? LIMIT 1')
+          .bind(requestedCode)
+          .first<QrLink>();
+        if (raced) return respondExisting(raced);
+      }
+      throw err;
+    }
+
+    await warmLinkCache(env, {
+      id: row.id,
+      code: row.code,
+      destination_url: row.destination_url,
+      utm_source: row.utm_source,
+      utm_medium: row.utm_medium,
+      utm_campaign: row.utm_campaign,
+      utm_content: row.utm_content,
+      active: row.active,
+      expires_at: row.expires_at,
+    });
+
+    return jsonResponse(
+      {
+        ok: true,
+        code: row.code,
+        shortUrl: `${publicOrigin}/r/${encodeURIComponent(row.code)}`,
+        qrUrl: `${publicOrigin}/q/${encodeURIComponent(row.code)}`,
+        targetUrl: row.destination_url,
+        created: true,
+        active: row.active === 1,
+        id: row.id,
+        orgId: row.org_slug,
+        label: row.title,
+        eventId: row.event_id,
+        tags: parseTagsJson(row.tags_json),
+      },
+      201,
+      method,
+      NO_STORE,
+    );
+  }
+
+  // GET / HEAD /v1/links
+  if (method !== 'GET' && method !== 'HEAD') {
+    return jsonResponse({ error: 'method_not_allowed' }, 405, method, NO_STORE);
+  }
+  if (!(await isFleetAdminAuthorized(request, env))) {
+    return jsonResponse({ error: 'unauthorized' }, 401, method, NO_STORE);
+  }
+  if (!env.DB) {
+    return jsonResponse({ error: 'database_unavailable' }, 503, method, NO_STORE);
+  }
+  const db = env.DB;
+
+  const rawOrg = url.searchParams.get('orgId') ?? url.searchParams.get('orgSlug') ?? url.searchParams.get('org_slug');
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+
+  if (rawOrg !== null && rawOrg.trim() !== '') {
+    const normalizedOrg = normalizeOrgSlug(rawOrg);
+    if (!normalizedOrg) {
+      return jsonResponse({ error: 'Invalid orgId.' }, 400, method, NO_STORE);
+    }
+    clauses.push('org_slug = ?');
+    params.push(normalizedOrg);
+  }
+
+  const eventId = cleanOptionalText(url.searchParams.get('eventId') ?? url.searchParams.get('event_id'), 128);
+  if (eventId) {
+    clauses.push('event_id = ?');
+    params.push(eventId);
+  }
+
+  const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+  if (q) {
+    clauses.push(
+      "(LOWER(code) LIKE ? OR LOWER(title) LIKE ? OR LOWER(destination_url) LIKE ? OR LOWER(COALESCE(event_id, '')) LIKE ? OR LOWER(COALESCE(event_name, '')) LIKE ? OR LOWER(tags_json) LIKE ?)",
+    );
+    const like = `%${q}%`;
+    params.push(like, like, like, like, like, like);
+  }
+
+  const rawLimit = url.searchParams.get('limit');
+  const parsedLimit = rawLimit !== null && rawLimit.trim() !== '' ? Number(rawLimit) : 100;
+  const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(200, Math.round(parsedLimit))) : 100;
+  const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  const rows = await db
+    .prepare(`SELECT * FROM qr_links ${whereSql} ORDER BY created_at DESC LIMIT ?`)
+    .bind(...params, limit)
+    .all<QrLink>();
+
+  const links = (rows.results ?? []).map((r) => {
+    const dto = toLinkDto(r, publicOrigin);
+    return {
+      ...dto,
+      targetUrl: dto.destination_url,
+      label: dto.title,
+      orgId: dto.org_slug,
+      eventId: dto.event_id,
+    };
+  });
+
+  return jsonResponse({ ok: true, count: links.length, links }, 200, method, NO_STORE);
 }
 
 export async function handleLinksAndHubApi(
@@ -657,7 +974,11 @@ export async function handleLinksAndHubApi(
     }
 
     const batchOrgSlug = normalizeOrgSlug(actor.orgSlug) || 'default';
-    if (isFreePreviewMode(env) && !(await isPaidOrg(db as unknown as CoreD1DatabaseLike, batchOrgSlug))) {
+    if (
+      isFreePreviewMode(env) &&
+      !isHouseTenant(batchOrgSlug) &&
+      !(await isPaidOrg(db as unknown as CoreD1DatabaseLike, batchOrgSlug))
+    ) {
       const countRow = await db
         .prepare('SELECT COUNT(*) AS cnt FROM qr_links WHERE org_slug = ?')
         .bind(batchOrgSlug)
@@ -804,7 +1125,9 @@ export async function handleLinksAndHubApi(
       const entityType = cleanOptionalText(url.searchParams.get('entity_type'), 40);
       const entityId = cleanOptionalText(url.searchParams.get('entity_id'), 128);
       const onlyMine = url.searchParams.get('mine') === '1';
-      const limit = Math.max(1, Math.min(200, Math.round(Number(url.searchParams.get('limit') ?? 100))));
+      const rawLimit = url.searchParams.get('limit');
+      const parsedLimit = rawLimit !== null && rawLimit.trim() !== '' ? Number(rawLimit) : 100;
+      const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(200, Math.round(parsedLimit))) : 100;
 
       const clauses: string[] = [];
       const params: unknown[] = [];
@@ -931,7 +1254,11 @@ export async function handleLinksAndHubApi(
         linkOrgSlug = normalizedReqOrg;
       }
 
-      if (isFreePreviewMode(env) && !(await isPaidOrg(db as unknown as CoreD1DatabaseLike, linkOrgSlug))) {
+      if (
+        isFreePreviewMode(env) &&
+        !isHouseTenant(linkOrgSlug) &&
+        !(await isPaidOrg(db as unknown as CoreD1DatabaseLike, linkOrgSlug))
+      ) {
         const countRow = await db
           .prepare('SELECT COUNT(*) AS cnt FROM qr_links WHERE org_slug = ?')
           .bind(linkOrgSlug)

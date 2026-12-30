@@ -169,12 +169,20 @@ export async function registerHubClient(
   }
 }
 
+export type HubAuthPrompt = 'login' | 'select_account' | 'consent'
+
+export function normalizeHubPrompt(raw: string | null | undefined): HubAuthPrompt | undefined {
+  const s = String(raw || '').trim().toLowerCase()
+  if (s === 'login' || s === 'select_account' || s === 'consent') return s
+  return undefined
+}
+
 export async function buildHubAuthorizeUrl(
   target: HubTarget,
-  opts: { clientId: string; redirectUri: string; state: string; verifier: string; scope?: string },
+  opts: { clientId: string; redirectUri: string; state: string; verifier: string; scope?: string; prompt?: HubAuthPrompt },
 ): Promise<string> {
   const authorize = new URL(target.origin + '/api/v1/_oauth/authorize')
-  authorize.search = new URLSearchParams({
+  const params = new URLSearchParams({
     response_type: 'code',
     scope: opts.scope || 'signin',
     client_id: opts.clientId,
@@ -182,7 +190,10 @@ export async function buildHubAuthorizeUrl(
     state: opts.state,
     code_challenge: await challengeOf(opts.verifier),
     code_challenge_method: 'S256',
-  }).toString()
+  })
+  const prompt = normalizeHubPrompt(opts.prompt)
+  if (prompt) params.set('prompt', prompt)
+  authorize.search = params.toString()
   return authorize.toString()
 }
 
@@ -281,7 +292,8 @@ export async function startHubSignIn(cfg: ResolvedConfig<any, any>, env: object,
 
   const state = randomToken()
   const verifier = randomToken()
-  const authorizeUrl = await buildHubAuthorizeUrl(target, { clientId, redirectUri, state, verifier, scope: 'signin' })
+  const prompt = normalizeHubPrompt(url.searchParams.get('prompt'))
+  const authorizeUrl = await buildHubAuthorizeUrl(target, { clientId, redirectUri, state, verifier, scope: 'signin', prompt })
   const secure = url.protocol === 'https:'
   return new Response(null, {
     status: 302,
@@ -393,12 +405,14 @@ export async function startStatelessHubSignIn(
 
   const state = randomToken()
   const verifier = randomToken()
+  const prompt = normalizeHubPrompt(url.searchParams.get('prompt'))
   const authorizeUrl = await buildHubAuthorizeUrl(target, {
     clientId,
     redirectUri,
     state,
     verifier,
     scope: 'signin',
+    prompt,
   })
   const secure = url.protocol === 'https:'
   return new Response(null, {

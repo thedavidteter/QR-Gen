@@ -1,0 +1,32 @@
+export {
+  ClockSyncTracker,
+  createPingFrame,
+  createPongFrame,
+  parsePongFrame,
+  type ClockDomain,
+  type ClockDomainState,
+  type ClockSyncOptions,
+  type PingFrame,
+  type PongFrame,
+} from './clock-sync.ts'
+
+export {
+  CID_RE,
+  CMD_RE,
+  CidDedupRing,
+  FAST_CMD_TTL_MS,
+  MAX_CMD_TTL_MS,
+  MIN_CMD_TTL_MS,
+  PendingCommandQueue,
+  SLOW_CMD_TTL_MS,
+  TERMINAL_CLOSE_CODE,
+  clampCommandTtl,
+  classifyTerminalClose,
+  createCommandEnvelope,
+  evaluateCommandTtl,
+  generateCommandId,
+  type PairingCommandEnvelope,
+  type QueuedCommand,
+  type TerminalCloseKind,
+  type TtlEvaluation,
+} from './envelope.ts'

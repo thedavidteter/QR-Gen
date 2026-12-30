@@ -11,7 +11,7 @@
     togetherplease: 'https://togetherplease.setandsignal.com',
     songappeal: 'https://songappeal.setandsignal.com',
     'social-engine': 'https://social.setandsignal.com',
-    'field-media': 'https://houndsandhousesmedia.com',
+    'field-media': 'https://fieldmedia.setandsignal.com',
     'run-of-show': 'https://runofshow.setandsignal.com',
     'box-office': 'https://boxoffice.setandsignal.com',
     layout: 'https://layout.setandsignal.com',
